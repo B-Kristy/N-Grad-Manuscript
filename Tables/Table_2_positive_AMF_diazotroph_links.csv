@@ -1,0 +1,45 @@
+"AMF_genus","Diazotroph_genus","Diazotroph_class","n_networks","networks","n_amf_asvs","stability"
+"Cetraspora","Xanthobacter","Alphaproteobacteria",1,"Low-N, Enriched",1,1
+"Paraglomus","Azospirillum","Alphaproteobacteria",1,"Intermediate-N, Enriched",1,1
+"Paraglomus","Skermanella","Alphaproteobacteria",1,"Low-N, Suppressed",1,1
+"Septoglomus","Lachnotalea","Clostridia",1,"High-N, Enriched",1,1
+"Unclassified Glomeromycota","JAAYHS01","UBA4882",1,"Low-N, Enriched",1,1
+"Unclassified Glomeromycota","Janthinobacterium","Gammaproteobacteria",1,"Intermediate-N, Suppressed",1,0.97
+"Unclassified Glomeromycota","YN15","Bacilli",1,"Intermediate-N, Enriched",1,0.97
+"Gigaspora","Azospirillum","Alphaproteobacteria",1,"Low-N, Suppressed",1,0.96
+"Gigaspora","Massilibacillus","Negativicutes",1,"Low-N, Suppressed",1,0.96
+"Gigaspora","UBA933","Clostridia",1,"High-N, Enriched",1,0.93
+"Acaulospora","Janthinobacterium","Gammaproteobacteria",1,"Low-N, Suppressed",1,0.92
+"Septoglomus","Anaeromyxobacter","Myxococcia",1,"Low-N, Suppressed",1,0.87
+"Diversispora","Geomesophilobacter","Desulfuromonadia",1,"Low-N, Suppressed",1,0.85
+"Gigaspora","JACMJL01","Clostridia",1,"Intermediate-N, Suppressed",1,0.84
+"Unclassified Glomeromycota","Xanthobacter","Alphaproteobacteria",1,"High-N, Suppressed",1,0.81
+"Cetraspora","CAIPTY01","Desulfuromonadia",1,"Low-N, Enriched",2,0.79
+"Gigaspora","Pseudoclostridium","Clostridia",1,"Low-N, Suppressed",1,0.75
+"Acaulospora","Skermanella","Alphaproteobacteria",1,"Low-N, Suppressed",1,0.74
+"Cetraspora","JACMJL01","Clostridia",1,"Low-N, Enriched",1,0.73
+"Paraglomus","VEOV01","Desulfuromonadia",1,"Intermediate-N, Enriched",1,0.72
+"Paraglomus","Solidesulfovibrio","Desulfovibrionia",1,"Low-N, Suppressed",1,0.71
+"Diversispora","Ruminiclostridium","Clostridia",1,"Low-N, Suppressed",1,0.67
+"Unclassified Glomeromycota","Aromatoleum","Gammaproteobacteria",1,"Low-N, Enriched",1,0.66
+"Gigaspora","Anaerocolumna","Clostridia",1,"Low-N, Enriched",1,0.65
+"Unclassified Glomeromycota","UBA4719","Actinomycetia",1,"High-N, Enriched",1,0.65
+"Cetraspora","Geomonas","Desulfuromonadia",1,"Low-N, Suppressed",1,0.64
+"Cetraspora","Solidesulfovibrio","Desulfovibrionia",1,"Low-N, Suppressed",1,0.64
+"Septoglomus","Pseudobacteroides","Clostridia",1,"Low-N, Suppressed",1,0.64
+"Paraglomus","JACMJL01","Clostridia",1,"Low-N, Enriched",1,0.63
+"Rhizophagus","Paenibacillus_A","Bacilli",1,"Low-N, Enriched",1,0.63
+"Septoglomus","UBA933","Clostridia",1,"High-N, Suppressed",1,0.63
+"Cetraspora","Ruminiclostridium","Clostridia",1,"Low-N, Enriched",1,0.62
+"Gigaspora","Ruminiclostridium_D","Clostridia",1,"Intermediate-N, Enriched",1,0.61
+"Unclassified Diversisporaceae","Geomonas","Desulfuromonadia",1,"Low-N, Enriched",1,0.61
+"Diversispora","Aulosira","Cyanobacteriia",1,"Low-N, Enriched",1,0.6
+"Paraglomus","Methylobacterium","Alphaproteobacteria",1,"Low-N, Enriched",1,0.6
+"Gigaspora","Lacrimispora","Clostridia",1,"Intermediate-N, Suppressed",1,0.59
+"Gigaspora","Clostridium","Clostridia",1,"Intermediate-N, Enriched",1,0.58
+"Unclassified Glomeromycota","CTSoil-075","Negativicutes",1,"Intermediate-N, Enriched",1,0.57
+"Gigaspora","Mobilitalea","Clostridia",1,"Intermediate-N, Enriched",1,0.54
+"Paraglomus","JAAXWY01","Coriobacteriia",1,"Low-N, Suppressed",1,0.53
+"Unclassified Glomeromycota","Clostridium","Clostridia",1,"Low-N, Suppressed",1,0.53
+"Cetraspora","Massilibacillus","Negativicutes",1,"Low-N, Enriched",1,0.5
+"Paraglomus","Aromatoleum","Gammaproteobacteria",1,"Intermediate-N, Enriched",1,0.5

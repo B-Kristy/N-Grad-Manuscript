@@ -3,7 +3,15 @@
 "A: core type","amf_present","Enriched - Suppressed",0,1,999,NA,NA
 "A: core type","cross_density","Enriched - Suppressed",0.00401511572980633,0.113,999,NA,NA
 "A: core type","cross_density_present","Enriched - Suppressed",0.00507821974290565,0.113,999,NA,NA
+"A: core type","cross_edges","Enriched - Suppressed",17,0.13,999,NA,NA
 "A: core type","cross_frac","Enriched - Suppressed",0.116721937493719,0.027,999,NA,NA
+"A: core type","cross_neg","Enriched - Suppressed",12,0.074,999,NA,NA
+"A: core type","cross_neg_density_present","Enriched - Suppressed",0.00353201552267766,0.043,999,NA,NA
+"A: core type","cross_neg_frac","Enriched - Suppressed",0.0750678323786554,0.01,999,NA,NA
+"A: core type","cross_pos","Enriched - Suppressed",5,0.549,999,NA,NA
+"A: core type","cross_pos_density_present","Enriched - Suppressed",0.00154620422022799,0.506,999,NA,NA
+"A: core type","cross_pos_frac","Enriched - Suppressed",0.0416541051150638,0.303,999,NA,NA
+"A: core type","cross_pos_share","Enriched - Suppressed",-0.0927672955974843,0.379,999,NA,NA
 "A: core type","density","Enriched - Suppressed",-0.00328831473869642,0.155,999,NA,NA
 "A: core type","density_present","Enriched - Suppressed",-0.00353518199978818,0.187,999,NA,NA
 "A: core type","diaz_diaz_frac","Enriched - Suppressed",-0.105466787257562,0.069,999,NA,NA
@@ -14,7 +22,15 @@
 "B: core type within N group","amf_present","Enriched - Suppressed",-17,0.337,999,"Low",NA
 "B: core type within N group","cross_density","Enriched - Suppressed",0.00165328294756731,0.843,999,"Low",NA
 "B: core type within N group","cross_density_present","Enriched - Suppressed",0.0149992472146944,0.011,999,"Low",NA
+"B: core type within N group","cross_edges","Enriched - Suppressed",7,0.86,999,"Low",NA
 "B: core type within N group","cross_frac","Enriched - Suppressed",0.19578313253012,0.02,999,"Low",NA
+"B: core type within N group","cross_neg","Enriched - Suppressed",6,0.651,999,"Low",NA
+"B: core type within N group","cross_neg_density_present","Enriched - Suppressed",0.00814890093345378,0.014,999,"Low",NA
+"B: core type within N group","cross_neg_frac","Enriched - Suppressed",0.113152610441767,0.024,999,"Low",NA
+"B: core type within N group","cross_pos","Enriched - Suppressed",1,0.964,999,"Low",NA
+"B: core type within N group","cross_pos_density_present","Enriched - Suppressed",0.00685034628124059,0.126,999,"Low",NA
+"B: core type within N group","cross_pos_frac","Enriched - Suppressed",0.0826305220883534,0.225,999,"Low",NA
+"B: core type within N group","cross_pos_share","Enriched - Suppressed",-0.0927927927927927,0.487,999,"Low",NA
 "B: core type within N group","density","Enriched - Suppressed",-0.00434527304756312,0.628,999,"Low",NA
 "B: core type within N group","density_present","Enriched - Suppressed",0.000763327751009724,0.931,999,"Low",NA
 "B: core type within N group","diaz_diaz_frac","Enriched - Suppressed",-0.0329317269076305,0.903,999,"Low",NA
@@ -25,7 +41,15 @@
 "B: core type within N group","amf_present","Enriched - Suppressed",11,0.337,999,"Intermediate",NA
 "B: core type within N group","cross_density","Enriched - Suppressed",0.00188946622579121,0.299,999,"Intermediate",NA
 "B: core type within N group","cross_density_present","Enriched - Suppressed",0.00483351235230934,0.589,999,"Intermediate",NA
+"B: core type within N group","cross_edges","Enriched - Suppressed",8,0.354,999,"Intermediate",NA
 "B: core type within N group","cross_frac","Enriched - Suppressed",0.234604105571848,0.194,999,"Intermediate",NA
+"B: core type within N group","cross_neg","Enriched - Suppressed",4,0.269,999,"Intermediate",NA
+"B: core type within N group","cross_neg_density_present","Enriched - Suppressed",0.0050125313283208,0.179,999,"Intermediate",NA
+"B: core type within N group","cross_neg_frac","Enriched - Suppressed",0.121212121212121,0.122,999,"Intermediate",NA
+"B: core type within N group","cross_pos","Enriched - Suppressed",4,0.512,999,"Intermediate",NA
+"B: core type within N group","cross_pos_density_present","Enriched - Suppressed",-0.000179018976011457,0.976,999,"Intermediate",NA
+"B: core type within N group","cross_pos_frac","Enriched - Suppressed",0.113391984359726,0.376,999,"Intermediate",NA
+"B: core type within N group","cross_pos_share","Enriched - Suppressed",-0.333333333333333,0.450549450549451,909,"Intermediate",NA
 "B: core type within N group","density","Enriched - Suppressed",0.000234879624192602,0.946,999,"Intermediate",NA
 "B: core type within N group","density_present","Enriched - Suppressed",-0.0013907720119972,0.807,999,"Intermediate",NA
 "B: core type within N group","diaz_diaz_frac","Enriched - Suppressed",-0.35386119257087,0.168,999,"Intermediate",NA
@@ -36,7 +60,15 @@
 "B: core type within N group","amf_present","Enriched - Suppressed",0,1,999,"High",NA
 "B: core type within N group","cross_density","Enriched - Suppressed",-0.000236183278223902,0.476,999,"High",NA
 "B: core type within N group","cross_density_present","Enriched - Suppressed",-0.00439591605218378,0.776,999,"High",NA
+"B: core type within N group","cross_edges","Enriched - Suppressed",-1,0.797,999,"High",NA
 "B: core type within N group","cross_frac","Enriched - Suppressed",0.0516304347826087,0.694,999,"High",NA
+"B: core type within N group","cross_neg","Enriched - Suppressed",0,1,999,"High",NA
+"B: core type within N group","cross_neg_density_present","Enriched - Suppressed",0.000567214974475327,0.577,999,"High",NA
+"B: core type within N group","cross_neg_frac","Enriched - Suppressed",0.0380434782608696,0.533,999,"High",NA
+"B: core type within N group","cross_pos","Enriched - Suppressed",-1,0.731,999,"High",NA
+"B: core type within N group","cross_pos_density_present","Enriched - Suppressed",-0.0049631310266591,0.661,999,"High",NA
+"B: core type within N group","cross_pos_frac","Enriched - Suppressed",0.0135869565217391,0.865,999,"High",NA
+"B: core type within N group","cross_pos_share","Enriched - Suppressed",-0.0666666666666667,0.640522875816993,764,"High",NA
 "B: core type within N group","density","Enriched - Suppressed",-0.000822078684674104,0.289,999,"High",NA
 "B: core type within N group","density_present","Enriched - Suppressed",-0.00511497958306469,0.293,999,"High",NA
 "B: core type within N group","diaz_diaz_frac","Enriched - Suppressed",-0.114130434782609,0.399,999,"High",NA
@@ -51,8 +83,24 @@
 "B: N group and N x core","cross_density","Intermediate - Low",-0.00614076523382145,0.063,999,NA,"Hyphae Suppressed"
 "B: N group and N x core","cross_density_present","High - Low",0.0213335854288775,0.457457457457457,998,NA,"Hyphae Suppressed"
 "B: N group and N x core","cross_density_present","Intermediate - Low",-0.00334605386870195,0.919,999,NA,"Hyphae Suppressed"
+"B: N group and N x core","cross_edges","High - Low",-24,0.105,999,NA,"Hyphae Suppressed"
+"B: N group and N x core","cross_edges","Intermediate - Low",-26,0.073,999,NA,"Hyphae Suppressed"
 "B: N group and N x core","cross_frac","High - Low",0.0108695652173913,0.931,999,NA,"Hyphae Suppressed"
 "B: N group and N x core","cross_frac","Intermediate - Low",-0.120967741935484,0.355,999,NA,"Hyphae Suppressed"
+"B: N group and N x core","cross_neg","High - Low",-9,0.298,999,NA,"Hyphae Suppressed"
+"B: N group and N x core","cross_neg","Intermediate - Low",-11,0.174,999,NA,"Hyphae Suppressed"
+"B: N group and N x core","cross_neg_density_present","High - Low",0.00665952395958068,0.705705705705706,998,NA,"Hyphae Suppressed"
+"B: N group and N x core","cross_neg_density_present","Intermediate - Low",-0.0049683830171635,0.79,999,NA,"Hyphae Suppressed"
+"B: N group and N x core","cross_neg_frac","High - Low",-0.00471014492753623,0.955,999,NA,"Hyphae Suppressed"
+"B: N group and N x core","cross_neg_frac","Intermediate - Low",-0.0916666666666667,0.266,999,NA,"Hyphae Suppressed"
+"B: N group and N x core","cross_pos","High - Low",-15,0.056,999,NA,"Hyphae Suppressed"
+"B: N group and N x core","cross_pos","Intermediate - Low",-15,0.054,999,NA,"Hyphae Suppressed"
+"B: N group and N x core","cross_pos_density_present","High - Low",0.0146740614692969,0.245245245245245,998,NA,"Hyphae Suppressed"
+"B: N group and N x core","cross_pos_density_present","Intermediate - Low",0.00162232914846155,0.922,999,NA,"Hyphae Suppressed"
+"B: N group and N x core","cross_pos_frac","High - Low",0.0155797101449275,0.861,999,NA,"Hyphae Suppressed"
+"B: N group and N x core","cross_pos_frac","Intermediate - Low",-0.0293010752688172,0.7,999,NA,"Hyphae Suppressed"
+"B: N group and N x core","cross_pos_share","High - Low",0.0333333333333333,0.901144640998959,960,NA,"Hyphae Suppressed"
+"B: N group and N x core","cross_pos_share","Intermediate - Low",0.366666666666667,0.31211498973306,973,NA,"Hyphae Suppressed"
 "B: N group and N x core","density","High - Low",-0.0113916617733412,0.01,999,NA,"Hyphae Suppressed"
 "B: N group and N x core","density","Intermediate - Low",-0.0104521432765708,0.022,999,NA,"Hyphae Suppressed"
 "B: N group and N x core","density_present","High - Low",-0.00559910414333707,0.959,999,NA,"Hyphae Suppressed"
@@ -73,8 +121,24 @@
 "B: N group and N x core","cross_density","Intermediate - Low",-0.00590458195559754,0.001,999,NA,"Hyphae Enriched"
 "B: N group and N x core","cross_density_present","High - Low",0.0019384221619994,0.899,999,NA,"Hyphae Enriched"
 "B: N group and N x core","cross_density_present","Intermediate - Low",-0.013511788731087,0.32,999,NA,"Hyphae Enriched"
+"B: N group and N x core","cross_edges","High - Low",-32,0.001,999,NA,"Hyphae Enriched"
+"B: N group and N x core","cross_edges","Intermediate - Low",-25,0.003,999,NA,"Hyphae Enriched"
 "B: N group and N x core","cross_frac","High - Low",-0.13328313253012,0.346,999,NA,"Hyphae Enriched"
 "B: N group and N x core","cross_frac","Intermediate - Low",-0.0821467688937568,0.505,999,NA,"Hyphae Enriched"
+"B: N group and N x core","cross_neg","High - Low",-15,0.003,999,NA,"Hyphae Enriched"
+"B: N group and N x core","cross_neg","Intermediate - Low",-13,0.007,999,NA,"Hyphae Enriched"
+"B: N group and N x core","cross_neg_density_present","High - Low",-0.000922161999397771,0.92,999,NA,"Hyphae Enriched"
+"B: N group and N x core","cross_neg_density_present","Intermediate - Low",-0.00810475262229648,0.244,999,NA,"Hyphae Enriched"
+"B: N group and N x core","cross_neg_frac","High - Low",-0.0798192771084337,0.4,999,NA,"Hyphae Enriched"
+"B: N group and N x core","cross_neg_frac","Intermediate - Low",-0.0836071558963125,0.266,999,NA,"Hyphae Enriched"
+"B: N group and N x core","cross_pos","High - Low",-17,0.002,999,NA,"Hyphae Enriched"
+"B: N group and N x core","cross_pos","Intermediate - Low",-12,0.011,999,NA,"Hyphae Enriched"
+"B: N group and N x core","cross_pos_density_present","High - Low",0.00286058416139717,0.75,999,NA,"Hyphae Enriched"
+"B: N group and N x core","cross_pos_density_present","Intermediate - Low",-0.00540703610879049,0.515,999,NA,"Hyphae Enriched"
+"B: N group and N x core","cross_pos_frac","High - Low",-0.0534638554216867,0.595,999,NA,"Hyphae Enriched"
+"B: N group and N x core","cross_pos_frac","Intermediate - Low",0.00146038700255569,0.991,999,NA,"Hyphae Enriched"
+"B: N group and N x core","cross_pos_share","High - Low",0.0594594594594594,0.843592330978809,990,NA,"Hyphae Enriched"
+"B: N group and N x core","cross_pos_share","Intermediate - Low",0.126126126126126,0.553,999,NA,"Hyphae Enriched"
 "B: N group and N x core","density","High - Low",-0.00786846741045214,0.001,999,NA,"Hyphae Enriched"
 "B: N group and N x core","density","Intermediate - Low",-0.00587199060481503,0.007,999,NA,"Hyphae Enriched"
 "B: N group and N x core","density_present","High - Low",-0.0114774114774115,0.529,999,NA,"Hyphae Enriched"
@@ -95,8 +159,24 @@
 "B: N group and N x core","cross_density","N x core (Enriched - Suppressed): Intermediate - Low",0.000236183278223901,0.986,999,NA,NA
 "B: N group and N x core","cross_density_present","N x core (Enriched - Suppressed): High - Low",-0.0193951632668781,0.383383383383383,998,NA,NA
 "B: N group and N x core","cross_density_present","N x core (Enriched - Suppressed): Intermediate - Low",-0.010165734862385,0.755,999,NA,NA
+"B: N group and N x core","cross_edges","N x core (Enriched - Suppressed): High - Low",-8,0.497,999,NA,NA
+"B: N group and N x core","cross_edges","N x core (Enriched - Suppressed): Intermediate - Low",1,0.988,999,NA,NA
 "B: N group and N x core","cross_frac","N x core (Enriched - Suppressed): High - Low",-0.144152697747512,0.426,999,NA,NA
 "B: N group and N x core","cross_frac","N x core (Enriched - Suppressed): Intermediate - Low",0.038820973041727,0.819,999,NA,NA
+"B: N group and N x core","cross_neg","N x core (Enriched - Suppressed): High - Low",-6,0.344,999,NA,NA
+"B: N group and N x core","cross_neg","N x core (Enriched - Suppressed): Intermediate - Low",-2,0.887,999,NA,NA
+"B: N group and N x core","cross_neg_density_present","N x core (Enriched - Suppressed): High - Low",-0.00758168595897845,0.508508508508508,998,NA,NA
+"B: N group and N x core","cross_neg_density_present","N x core (Enriched - Suppressed): Intermediate - Low",-0.00313636960513298,0.859,999,NA,NA
+"B: N group and N x core","cross_neg_frac","N x core (Enriched - Suppressed): High - Low",-0.0751091321808975,0.433,999,NA,NA
+"B: N group and N x core","cross_neg_frac","N x core (Enriched - Suppressed): Intermediate - Low",0.00805951077035415,0.944,999,NA,NA
+"B: N group and N x core","cross_pos","N x core (Enriched - Suppressed): High - Low",-2,0.828,999,NA,NA
+"B: N group and N x core","cross_pos","N x core (Enriched - Suppressed): Intermediate - Low",3,0.792,999,NA,NA
+"B: N group and N x core","cross_pos_density_present","N x core (Enriched - Suppressed): High - Low",-0.0118134773078997,0.347347347347347,998,NA,NA
+"B: N group and N x core","cross_pos_density_present","N x core (Enriched - Suppressed): Intermediate - Low",-0.00702936525725205,0.664,999,NA,NA
+"B: N group and N x core","cross_pos_frac","N x core (Enriched - Suppressed): High - Low",-0.0690435655666143,0.639,999,NA,NA
+"B: N group and N x core","cross_pos_frac","N x core (Enriched - Suppressed): Intermediate - Low",0.0307614622713729,0.804,999,NA,NA
+"B: N group and N x core","cross_pos_share","N x core (Enriched - Suppressed): High - Low",0.0261261261261261,0.943396226415094,953,NA,NA
+"B: N group and N x core","cross_pos_share","N x core (Enriched - Suppressed): Intermediate - Low",-0.240540540540541,0.552361396303901,973,NA,NA
 "B: N group and N x core","density","N x core (Enriched - Suppressed): High - Low",0.00352319436288902,0.512,999,NA,NA
 "B: N group and N x core","density","N x core (Enriched - Suppressed): Intermediate - Low",0.00458015267175573,0.834,999,NA,NA
 "B: N group and N x core","density_present","N x core (Enriched - Suppressed): High - Low",-0.00587830733407441,0.808,999,NA,NA
@@ -117,8 +197,24 @@
 "C: N group, pooled","cross_density","Intermediate - Low",-0.00472366556447803,0.277,999,NA,NA
 "C: N group, pooled","cross_density_present","High - Low",0.00401757853130851,0.861,999,NA,NA
 "C: N group, pooled","cross_density_present","Intermediate - Low",-0.00141027549170548,0.885,999,NA,NA
+"C: N group, pooled","cross_edges","High - Low",-31,0.216,999,NA,NA
+"C: N group, pooled","cross_edges","Intermediate - Low",-20,0.277,999,NA,NA
 "C: N group, pooled","cross_frac","High - Low",0.0718954248366013,0.59,999,NA,NA
 "C: N group, pooled","cross_frac","Intermediate - Low",-0.0483091787439613,0.632,999,NA,NA
+"C: N group, pooled","cross_neg","High - Low",-8,0.62,999,NA,NA
+"C: N group, pooled","cross_neg","Intermediate - Low",-7,0.406,999,NA,NA
+"C: N group, pooled","cross_neg_density_present","High - Low",0.00522819730485634,0.393,999,NA,NA
+"C: N group, pooled","cross_neg_density_present","Intermediate - Low",-0.000884200983505849,0.828,999,NA,NA
+"C: N group, pooled","cross_neg_frac","High - Low",0.108569353667393,0.074,999,NA,NA
+"C: N group, pooled","cross_neg_frac","Intermediate - Low",-0.024422973698336,0.644,999,NA,NA
+"C: N group, pooled","cross_pos","High - Low",-23,0.092,999,NA,NA
+"C: N group, pooled","cross_pos","Intermediate - Low",-13,0.271,999,NA,NA
+"C: N group, pooled","cross_pos_density_present","High - Low",-0.00121061877354784,0.915,999,NA,NA
+"C: N group, pooled","cross_pos_density_present","Intermediate - Low",-0.000526074508199632,0.932,999,NA,NA
+"C: N group, pooled","cross_pos_frac","High - Low",-0.0366739288307916,0.634,999,NA,NA
+"C: N group, pooled","cross_pos_frac","Intermediate - Low",-0.0238862050456253,0.723,999,NA,NA
+"C: N group, pooled","cross_pos_share","High - Low",-0.294444444444444,0.191382765531062,997,NA,NA
+"C: N group, pooled","cross_pos_share","Intermediate - Low",0.0555555555555556,0.708,999,NA,NA
 "C: N group, pooled","density","High - Low",-0.0170287727539636,0.003,999,NA,NA
 "C: N group, pooled","density","Intermediate - Low",-0.00822078684674104,0.123,999,NA,NA
 "C: N group, pooled","density_present","High - Low",-0.00971155912198363,0.809,999,NA,NA

@@ -490,6 +490,7 @@ check_fit(lsu_div_res$fit)
 lsu_div_res$fit$anova_t3
 lsu_div_res$post$core
 lsu_div_res$post$letters_N
+emmeans(lsu_div_res$fit$lmer, ~ N_treatment, type = "response", lmer.df = "kenward-roger")
 lsu_div <- lsu_div_res$plot
 lsu_div
 
@@ -502,6 +503,58 @@ ggsave("Figures/other/hill_num_plots.png",
        plot = div_plots_wleg, dpi = 600, width = 10, height = 5)
 
 
+
+## Continuous-N model: log(Hill) ~ core type x N (kg N ha-1) + block, random plot and pair
+library(lmerTest)
+library(emmeans)
+library(DHARMa)
+library(dplyr)
+
+## ---- Data: same filtered cores as the categorical models -
+add_N_num <- function(dat) dat %>% mutate(N_num = as.numeric(as.character(N_treatment)))
+dat_nif <- add_N_num(nif_div_res$fit$data)
+dat_lsu <- add_N_num(lsu_div_res$fit$data)
+
+## ---- Models: raw Hill numbers, N continuous (kg N ha-1) 
+## Random plot (N is a whole-plot factor) and core pair; block fixed
+fit_raw_cont <- function(dat) {
+  lmerTest::lmer(hill ~ core_type * N_num + treatment_block + (1 | plot) + (1 | pair),
+                 data = dat)
+}
+nif_raw <- fit_raw_cont(dat_nif)
+lsu_raw <- fit_raw_cont(dat_lsu)
+
+## ---- Residual checks 
+for (m in list(nif = nif_raw, lsu = lsu_raw)) {
+  sim <- simulateResiduals(m)
+  plot(sim)
+  plotResiduals(sim, form = model.frame(m)$N_num)   # trend misfit along the gradient
+}
+VarCorr(nif_raw); VarCorr(lsu_raw)                  # a zero variance = singular fit (harmless)
+
+## ---- F tests (Kenward-Roger, Type II) 
+anova(lsu_raw, type = 2, ddf = "Kenward-Roger")
+
+## ---- % change from 0 to 196 kg N ha-1 
+## Ratio of model-predicted means (196 / 0). The CI and SE come from the delta
+## method on the log of the predicted means, so the CI stays positive.
+pct_change_raw <- function(m, by = NULL, N_max = 196) {
+  spec <- if (is.null(by)) ~ N_num else as.formula(paste("~ N_num |", by))
+  emmeans(m, spec, at = list(N_num = c(0, N_max)), lmer.df = "kenward-roger") %>%
+    regrid(transform = "log") %>%
+    contrast(list("196 vs 0" = c(-1, 1))) %>%
+    summary(infer = TRUE, type = "response") %>%
+    as.data.frame() %>%
+    mutate(pct_change = 100 * (ratio - 1),
+           SE_pct     = 100 * SE,
+           lower_pct  = 100 * (lower.CL - 1),
+           upper_pct  = 100 * (upper.CL - 1)) %>%
+    dplyr::select(any_of(by), pct_change, SE_pct, lower_pct, upper_pct, df, p.value)
+}
+
+# Averaged over core types
+pct_change_raw(nif_raw)
+pct_change_raw(lsu_raw)
 # ERH, FLNF, and soil chemistry 
 
 
@@ -522,12 +575,21 @@ N_contrasts   <- list(
 # FLNF
 flnf_res <- analyze_response(
   fun_df, "n_fixation",
+  covariates = c("soil_moisture"),
   ylab         = expression(FLNF ~ ("µg" ~ N ~ g^-1 ~ dry ~ soil ~ day^-1)),
   log_response = TRUE
 )
 check_fit(flnf_res$fit)
 flnf_res$fit$anova_t3
+emmeans(flnf_res$fit$lmer, ~ N_treatment, type = "response", lmer.df = "kenward-roger")
 flnf_res$post$core
+
+emmeans(flnf_res$fit$lmer, ~ core_type, lmer.df = "kenward-roger") %>%
+  pairs(type = "response") %>% summary(infer = TRUE)
+
+emmeans(flnf_res$fit$lmer, ~ core_type, lmer.df = "kenward-roger") %>%
+  pairs(reverse = TRUE, type = "response") %>%   # Suppressed / Enriched
+  summary(infer = TRUE)
 
 flnf <- flnf_res$plot
 flnf
@@ -563,7 +625,8 @@ erh_res <- analyze_response(
 check_fit(erh_res$fit)
 erh_res$fit$anova_t3
 erh_res$post$core
-
+erh_res$post$letters_N
+emmeans(erh_res$fit$lmer, ~ N_treatment, type = "response", lmer.df = "kenward-roger")
 erh <- erh_res$plot
 erh
 
@@ -650,7 +713,29 @@ chem_stats
 
 # Residual checks across variables (lmer fits)
 residual_checks(chem_res)
-# For a closer look at one variable: check_fit(chem_res$P$fit)
+
+# Look at soil moisture
+sm <- chem_res$soil_moisture   # analyze_response() output for soil moisture
+
+## 1. Core-type means already computed by posthoc() (averaged over N and block)
+sm$post$core
+
+emm <- emmeans(chem_res$soil_moisture$fit$lmer, ~ core_type, lmer.df = "kenward-roger")
+b   <- summary(emm)$emmean                     # order: Enriched, Suppressed
+V   <- vcov(emm)
+pct  <- 100 * (b[1] / b[2] - 1)
+grad <- 100 * c(1 / b[2], -b[1] / b[2]^2)
+se   <- sqrt(drop(t(grad) %*% V %*% grad))
+c(pct_change = pct, SE = se)
+
+
+emm <- emmeans(chem_res$OM$fit$lmer, ~ core_type, lmer.df = "kenward-roger")
+b   <- summary(emm)$emmean                     # order: Enriched, Suppressed
+V   <- vcov(emm)
+pct  <- 100 * (b[1] / b[2] - 1)
+grad <- 100 * c(1 / b[2], -b[1] / b[2]^2)
+se   <- sqrt(drop(t(grad) %*% V %*% grad))
+c(pct_change = pct, SE = se)
 
 # Faceted figure of model estimates
 chem_post   <- combine_posthoc(chem_res,
@@ -990,6 +1075,7 @@ flag_outliers(phyloseq::distance(prep_rel(lsu_rfy), method = "bray"))
 ## PERMANOVA
 nif_sp <- splitplot_permanova(nif_bray, nif_meta)
 nif_sp$adonis
+
 nif_sp$results
 nif_core <- core_within_N(nif_bray, nif_sp$sam)
 nif_core
@@ -1040,7 +1126,8 @@ p_nif <- plot_ord(nif_nmds, nif_meta_m, relabel_vectors(nif_vec$sig))
 p_lsu <- plot_ord(lsu_nmds, lsu_meta,   relabel_vectors(lsu_vec$sig))
 
 fig_ord <- (p_nif | p_lsu) + plot_layout(guides = "collect") +
-  plot_annotation(tag_levels = "A")
+  plot_annotation(tag_levels = "A") &
+  theme(plot.tag = element_text(face = "bold", size = 16))   # match the cowplot panel labels
 fig_ord
 
 ggsave("Figures/Figure_2.png",
@@ -1783,8 +1870,8 @@ NET_LSU_RANK   <- "asv"  # AMF resolution: "asv" or "genus"
 # Taxon pool filters, per domain: present in >= NET_MIN_PREV of all network cores
 # and mean relative abundance (within domain) >= NET_MIN_ABUND. Keep the pool
 # at <= ~100 taxa in total; ASVs need a stricter filter than genera.
-NET_MIN_PREV   <- c(nif = 0.025, lsu = 0.10)
-NET_MIN_ABUND  <- c(nif = 0.00025, lsu = 0.001)
+NET_MIN_PREV   <- c(nif = 0.025, lsu = 0.05)
+NET_MIN_ABUND  <- c(nif = 0.00025, lsu = 0.0005)
 NET_MIN_CORES  <- 3      # a pool taxon enters a network if present in >= this many of its cores
 NET_LMIN_RATIO <- 1e-1   # end of lambda path (lmax x NET_LMIN_RATIO)
 NET_NLAMBDA    <- 100
@@ -1802,7 +1889,12 @@ amf_group_rank <- if (NET_LSU_RANK == "genus") "family" else "genus"   # AMF nod
 metric_cols    <- c("n_present", "nif_present", "amf_present",   # turnover (total, by domain)
                     "density", "cross_density",                   # pool: turnover + rewiring
                     "density_present", "cross_density_present",   # present taxa: rewiring
-                    "cross_frac", "amf_amf_frac", "diaz_diaz_frac", "positive_frac")
+                    "cross_frac", "amf_amf_frac", "diaz_diaz_frac", "positive_frac",
+                    # AMF-diazotroph edges by sign (positive = hypothesised facilitation)
+                    "cross_edges", "cross_pos", "cross_neg",
+                    "cross_pos_frac", "cross_neg_frac",
+                    "cross_pos_density_present", "cross_neg_density_present",
+                    "cross_pos_share")
 
 ## Helper functions
 
@@ -1964,12 +2056,18 @@ metrics_of <- function(fits, D, key_cols) {
     st <- if (is.null(e)) logical(0)   else e$stable
     pp <- length(f$present)
     np <- sum(D$source[f$present] == "nif"); lp <- sum(D$source[f$present] == "lsu")
+    w  <- if (is.null(e)) numeric(0) else e$weight
+    cx <- tp == "AMF-diazotroph"
+    cp <- sum(cx & w > 0); cn <- sum(cx & w < 0)            # positive / negative cross-domain
     tibble(network        = k,
            n_present      = pp,
            nif_present    = np,
            amf_present    = lp,
            n_edges        = ne,
-           cross_edges    = sum(tp == "AMF-diazotroph"),
+           cross_edges    = sum(cx),
+           cross_pos      = cp,
+           cross_neg      = cn,
+           stable_cross_pos = sum(st & cx & w > 0, na.rm = TRUE),
            stable_edges   = sum(st, na.rm = TRUE),
            stable_cross   = sum(st & tp == "AMF-diazotroph", na.rm = TRUE),
            density        = ne / (p * (p - 1) / 2),
@@ -1977,6 +2075,11 @@ metrics_of <- function(fits, D, key_cols) {
            density_present       = ne / (pp * (pp - 1) / 2),
            cross_density_present = if (np * lp) sum(tp == "AMF-diazotroph") / (np * lp) else NA_real_,
            cross_frac     = if (ne) mean(tp == "AMF-diazotroph") else NA_real_,
+           cross_pos_frac = if (ne) cp / ne else NA_real_,                       # share of all edges
+           cross_neg_frac = if (ne) cn / ne else NA_real_,
+           cross_pos_density_present = if (np * lp) cp / (np * lp) else NA_real_,  # rewiring, by sign
+           cross_neg_density_present = if (np * lp) cn / (np * lp) else NA_real_,
+           cross_pos_share = if (sum(cx)) cp / sum(cx) else NA_real_,           # share of cross edges
            amf_amf_frac   = if (ne) mean(tp == "AMF-AMF") else NA_real_,
            diaz_diaz_frac = if (ne) mean(tp == "Diazotroph-diazotroph") else NA_real_,
            positive_frac  = if (ne) mean(e$weight > 0) else NA_real_,
@@ -2630,9 +2733,10 @@ write.csv(link_within_tests, "Tables/network_linked_genera_FLNF_within_network.c
 ##   Figure S3  Figures/Figure_S3.png   AMF core-type DESeq2
 ##   Figure S4  Figures/Figure_S4.png   DESeq2 N-response outliers vs FLNF
 ## Built here: Figures 3 and 5, Figures S5 and S6, Tables 1 and 2,
-## Tables S2 (soil chemistry models) and S3 (envfit vectors).
+## Tables S2 (soil chemistry models), S3 (envfit vectors) and S4 (all
+## network permutation tests).
 ## Table S1 (primers / PCR conditions) is in the manuscript, not generated here.
-## Figure 3B and Table 1 need the permutation tests (NET_RUN_TESTS = TRUE);
+## Figure 3C and Tables 1 and S4 need the permutation tests (NET_RUN_TESTS = TRUE);
 ## Figure 5B and the Table 1 subsample columns need NET_RUN_SUBSAMPLE = TRUE.
 
 ms_theme <- theme_bw() +
@@ -2642,30 +2746,47 @@ ms_theme <- theme_bw() +
         legend.text  = element_text(size = 13),
         legend.title = element_text(size = 15))
 
-## Figure 3: diazotroph core-type DESeq2 (A), core-type networks (B) and the
-## cross-domain share vs its permutation null (C)
+## Figure 3: diazotroph core-type DESeq2 (A), core-type networks (B), and the
+## positive and negative AMF-diazotroph shares of edges vs their permutation
+## nulls (C)
 if (NET_RUN_TESTS) {
-  cross_null <- null_A %>% filter(metric == "cross_frac")
-  cross_obs  <- test_A %>% filter(metric == "cross_frac")
-  obs_frac   <- met_A %>% dplyr::select(core_type, cross_frac)
+  sign_metrics <- c(cross_pos_frac = "Positive AMF-diazotroph edges",
+                    cross_neg_frac = "Negative AMF-diazotroph edges")
   
-  fig3_null <- ggplot(cross_null, aes(x = value)) +
+  sign_null <- null_A %>%
+    filter(metric %in% names(sign_metrics)) %>%
+    mutate(panel = factor(sign_metrics[metric], levels = sign_metrics))
+  sign_obs  <- test_A %>%
+    filter(metric %in% names(sign_metrics)) %>%
+    mutate(panel = factor(sign_metrics[metric], levels = sign_metrics),
+           label = sprintf("Observed = %+.3f\np = %.3f", observed, p_value))
+  sign_frac <- met_A %>%
+    dplyr::select(core_type, all_of(names(sign_metrics))) %>%
+    pivot_longer(-core_type, names_to = "metric") %>%
+    mutate(panel = factor(sign_metrics[metric], levels = sign_metrics)) %>%
+    group_by(panel) %>%
+    summarise(share = sprintf("Share of edges: Suppressed %.2f, Enriched %.2f",
+                              value[core_type == "Hyphae Suppressed"],
+                              value[core_type == "Hyphae Enriched"]), .groups = "drop")
+  
+  fig3_null <- ggplot(sign_null, aes(x = value)) +
     geom_histogram(bins = 40, fill = "grey75", colour = "grey40", linewidth = 0.2) +
-    geom_vline(xintercept = cross_obs$observed, colour = "firebrick3", linewidth = 1.2) +
-    annotate("label", x = cross_obs$observed, y = Inf, vjust = 1.3, hjust = 1.05, size = 4.2,
-             label = sprintf("Observed = %.3f\np = %.3f", cross_obs$observed, cross_obs$p_value)) +
-    labs(x = "Difference in AMF-diazotroph share of edges\n(Hyphae Enriched - Hyphae Suppressed)",
-         y = "Permutations",
-         caption = sprintf("Observed share: Suppressed %.2f, Enriched %.2f",
-                           obs_frac$cross_frac[obs_frac$core_type == "Hyphae Suppressed"],
-                           obs_frac$cross_frac[obs_frac$core_type == "Hyphae Enriched"])) +
-    ms_theme
+    geom_vline(data = sign_obs, aes(xintercept = observed), colour = "firebrick3", linewidth = 1.2) +
+    geom_label(data = sign_obs, aes(x = observed, y = Inf, label = label),
+               vjust = 1.2, hjust = 1.05, size = 3.8) +
+    geom_text(data = sign_frac, aes(x = -Inf, y = -Inf, label = share),
+              hjust = -0.03, vjust = -0.6, size = 3.3, colour = "grey30") +
+    facet_wrap(~ panel, nrow = 1, scales = "free_x") +
+    labs(x = "Difference in share of all edges (Hyphae Enriched - Hyphae Suppressed)",
+         y = "Permutations") +
+    ms_theme +
+    theme(plot.margin = margin(t = 25, r = 10, b = 5, l = 20))
   
-  # Core-type networks (analysis A), no legends: strips give the number and share
-  # of AMF-diazotroph edges. Edge width = stability; grey = positive, red = negative.
+  # Core-type networks (analysis A), no legends: strips give the AMF-diazotroph
+  # edges by sign. Edge width = stability; grey = positive, red = negative.
   fig3_strips <- met_A %>%
-    mutate(lab = sprintf("%s\n%d AMF-diazotroph edges (%.0f%%)",
-                         core_type, cross_edges, 100 * cross_frac))
+    mutate(lab = sprintf("%s\n%d AMF-diazotroph edges: %d positive, %d negative",
+                         core_type, cross_edges, cross_pos, cross_neg))
   fig3_net <- plot_cross_network(
     edges_A, net_D,
     facet_wrap(~ core_type, nrow = 1,
@@ -2674,17 +2795,15 @@ if (NET_RUN_TESTS) {
   ) + theme(legend.position = "none",
             plot.margin = margin(t = 5, r = 5, b = 15, l = 5))
   
-  fig3_null <- fig3_null + theme(plot.margin = margin(t = 25, r = 10, b = 5, l = 20))
-  
   fig3 <- plot_grid(
     deseq_core_nif,
     plot_grid(fig3_net, fig3_null, ncol = 1, rel_heights = c(1.3, 1),
               labels = c("B", "C"), label_fontface = "bold", label_size = 16),
-    ncol = 2, rel_widths = c(1.4, 1),
+    ncol = 2, rel_widths = c(1.3, 1.1),
     labels = c("A", ""), label_fontface = "bold", label_size = 16
   )
   fig3
-  ggsave("Figures/Figure_3.png", plot = fig3, dpi = 600, width = 20, height = 12, bg = "white")
+  ggsave("Figures/Figure_3.png", plot = fig3, dpi = 600, width = 21, height = 12, bg = "white")
 }
 
 ## Figure 5: N effects on networks
@@ -2801,12 +2920,43 @@ figS6 <- plot_grid(link_plot, link_within_plot, ncol = 1,
 figS6
 ggsave("Figures/Figure_S6.png", plot = figS6, dpi = 600, width = 16, height = 16)
 
-## Table 1: network permutation tests, primary metrics
-# BH adjustment within each analysis block. Count metrics carry the
-# equal-core subsample interval for N contrasts (core-type contrasts need none:
-# within-pair permutations keep each network's core count).
-table1_metrics <- c("n_present", "amf_present", "nif_present",
-                    "density_present", "cross_frac", "cross_density_present")
+## Table 1 (main text, formatted) and Table S4 (all network permutation tests)
+# Table S4: every contrast for the metrics in table1_metrics, BH within each
+#           analysis block, with equal-core subsample intervals for N count contrasts.
+# Table 1:  four contrasts x nine metrics, written as a formatted Word table
+#           (Tables/Table_1.docx) and a plain CSV. Cells: observed difference
+#           (permutation p); bold = p < 0.05; dagger = BH p < 0.05 within the column.
+#           Shares in percentage points, connectance x 10^3.
+library(flextable)
+library(officer)
+
+table1_metrics <- c("n_present", "amf_present", "nif_present",          # turnover
+                    "density_present",                                  # rewiring, all edges
+                    "cross_edges", "cross_frac", "cross_density_present", # AMF-diazotroph, both signs
+                    "cross_pos", "cross_pos_frac", "cross_pos_density_present",   # positive
+                    "cross_neg", "cross_neg_frac", "cross_neg_density_present",   # negative
+                    "cross_pos_share")
+
+t1_rows <- tribble(
+  ~metric,                     ~group,                                  ~label,                                   ~scale, ~digits,
+  "n_present",                 "Taxa present",                          "All taxa",                                1,      0,
+  "amf_present",               "Taxa present",                          "AMF ASVs",                                1,      0,
+  "nif_present",               "Taxa present",                          "Diazotroph genera",                       1,      0,
+  "cross_pos",                 "Positive AMF–diazotroph edges",    "Number",                                  1,      0,
+  "cross_pos_frac",            "Positive AMF–diazotroph edges",    "Share of edges (pp)",                     100,    1,
+  "cross_pos_density_present", "Positive AMF–diazotroph edges",    "Connectance‡ (×10³)",      1000,   1,
+  "cross_neg",                 "Negative AMF–diazotroph edges",    "Number",                                  1,      0,
+  "cross_neg_frac",            "Negative AMF–diazotroph edges",    "Share of edges (pp)",                     100,    1,
+  "cross_neg_density_present", "Negative AMF–diazotroph edges",    "Connectance‡ (×10³)",      1000,   1
+)
+
+t1_cols <- tribble(
+  ~column,                          ~analysis,                 ~core_type,          ~contrast,
+  "Enriched − Suppressed",     "A: core type",            NA,                  "Enriched - Suppressed",
+  "Pooled",                         "C: N group, pooled",      NA,                  "High - Low",
+  "Hyphae suppressed",              "B: N group and N x core", "Hyphae Suppressed", "High - Low",
+  "Hyphae enriched",                "B: N group and N x core", "Hyphae Enriched",   "High - Low"
+)
 
 if (NET_RUN_TESTS) {
   sub_cols <- if (NET_RUN_SUBSAMPLE) {
@@ -2818,12 +2968,16 @@ if (NET_RUN_TESTS) {
     tibble(sub_key = character(), metric = character(), contrast = character())
   }
   
-  table1 <- net_tests %>%
+  net_tests_keyed <- net_tests %>%
+    mutate(core_type = as.character(core_type),
+           sub_key   = case_when(analysis == "B: N group and N x core" & !is.na(core_type) ~
+                                   paste("B", core_type),
+                                 analysis == "C: N group, pooled" ~ "C Pooled")) %>%
+    left_join(sub_cols, by = c("sub_key", "metric", "contrast"))
+  
+  # Table S4: all contrasts
+  tableS4 <- net_tests_keyed %>%
     filter(metric %in% table1_metrics) %>%
-    mutate(sub_key = case_when(analysis == "B: N group and N x core" & !is.na(core_type) ~
-                                 paste("B", core_type),
-                               analysis == "C: N group, pooled" ~ "C Pooled")) %>%
-    left_join(sub_cols, by = c("sub_key", "metric", "contrast")) %>%
     group_by(analysis) %>%
     mutate(p_BH = p.adjust(p_value, method = "BH")) %>%
     ungroup() %>%
@@ -2833,50 +2987,142 @@ if (NET_RUN_TESTS) {
                   p_value, p_BH, n_perm, any_of(c("sub_cores", "sub_mean", "sub_lo",
                                                   "sub_hi", "sub_same_sign"))) %>%
     mutate(across(where(is.numeric) & !any_of(c("n_perm", "sub_cores")), ~ signif(.x, 3)))
+  write.csv(tableS4, "Tables/Table_S4_network_permutation_tests_full.csv", row.names = FALSE)
+  
+  # Table 1: values, p, BH within each column (across the nine metrics)
+  fmt_signed <- function(x, digits) {          # digits may differ per element
+    v <- sprintf("%.*f", as.integer(digits), abs(x))
+    ifelse(round(x, digits) == 0, sprintf("%.*f", as.integer(digits), 0),
+           paste0(ifelse(x < 0, "\u2212", "+"), v))
+  }
+  
+  table1_long <- net_tests_keyed %>%
+    filter(metric %in% t1_rows$metric) %>%
+    inner_join(t1_cols, by = c("analysis", "core_type", "contrast")) %>%
+    left_join(t1_rows, by = "metric") %>%
+    group_by(column) %>%
+    mutate(p_BH = p.adjust(p_value, method = "BH")) %>%
+    ungroup() %>%
+    mutate(value = observed * scale,
+           cell  = paste0(fmt_signed(value, digits), " (", sprintf("%.3f", p_value), ")",
+                          ifelse(p_BH < 0.05, "†", "")),
+           bold  = p_value < 0.05)
+  
+  t1_wide <- function(col) {
+    table1_long %>%
+      dplyr::select(metric, column, all_of(col)) %>%
+      pivot_wider(names_from = column, values_from = all_of(col)) %>%
+      right_join(dplyr::select(t1_rows, metric, group, label), by = "metric") %>%
+      mutate(metric = factor(metric, levels = t1_rows$metric)) %>%
+      arrange(metric) %>%
+      dplyr::select(group, label, all_of(t1_cols$column))
+  }
+  table1      <- t1_wide("cell")
+  table1_bold <- t1_wide("bold")
   table1
-  write.csv(table1, "Tables/Table_1_network_permutation_tests.csv", row.names = FALSE)
+  write.csv(table1,      "Tables/Table_1_network_permutation_tests.csv",      row.names = FALSE)
+  write.csv(table1_long, "Tables/Table_1_network_permutation_tests_long.csv", row.names = FALSE)
+  
+  # Formatted Word table
+  t1_note <- paste0(
+    "Values are observed differences (permutation p, ", NET_N_PERM, " permutations). ",
+    "Core type: labels permuted within core pairs; N: N treatments permuted among plots ",
+    "within blocks. Bold, p < 0.05; †, Benjamini–Hochberg adjusted p < 0.05 within ",
+    "each column. ‡ AMF–diazotroph edges / (AMF ASVs present × diazotroph genera ",
+    "present). pp, percentage points. All N-effect differences in taxa present remained ",
+    "significant, with the same sign, at equal core counts (Table S4).")
+  
+  group_ends <- cumsum(rle(table1$group)$lengths)
+  
+  t1_ft <- flextable(table1, col_keys = c("group", "label", t1_cols$column)) %>%
+    set_header_labels(values = setNames(as.list(c("", "", t1_cols$column)),
+                                        c("group", "label", t1_cols$column))) %>%
+    add_header_row(values = c("", "Core type", "N effect (High vs. Low N)"),
+                   colwidths = c(2, 1, 3)) %>%
+    merge_v(j = "group") %>%
+    theme_booktabs() %>%
+    hline(i = head(group_ends, -1), border = fp_border_default(width = 0.75), part = "body") %>%
+    hline(i = 1, j = 4:6, border = fp_border_default(width = 0.75), part = "header") %>%
+    bold(part = "header") %>%
+    bold(j = "group", part = "body") %>%
+    align(j = t1_cols$column, align = "right", part = "body") %>%
+    align(j = 3:6, align = "center", part = "header") %>%
+    valign(j = "group", valign = "top", part = "body") %>%
+    font(fontname = "Times New Roman", part = "all") %>%
+    fontsize(size = 10, part = "all") %>%
+    add_footer_lines(t1_note) %>%
+    fontsize(size = 9, part = "footer")
+  
+  for (col in t1_cols$column) {            # bold cells with p < 0.05
+    rows <- which(table1_bold[[col]] %in% TRUE)
+    if (length(rows)) t1_ft <- bold(t1_ft, i = rows, j = col, part = "body")
+  }
+  t1_ft <- autofit(t1_ft)
+  t1_ft
+  save_as_docx(t1_ft, path = "Tables/Table_1.docx")
 }
 
-## Table 2: strongest AMF-diazotroph links
-# Stable edges in the six N group x core type networks (analysis B), which use
-# separate sets of cores, so the network count is a count of independent
-# detections. Detection in the core-type networks (analysis A) is reported
-# separately: A reuses B's cores, so it is not an extra replicate.
-amf_diaz <- function(edges) {
-  edges %>%
-    filter(type == "AMF-diazotroph", stable %in% TRUE) %>%
-    mutate(amf  = ifelse(startsWith(from, "lsu|"), from, to),
-           diaz = ifelse(startsWith(from, "lsu|"), to, from))
-}
+## Table 2: strongest stable, positive AMF-diazotroph associations
+# Positive edges selected in >= NET_EDGE_FREQ of StARS subsamples in the six
+# N group x core type networks (analysis B; separate sets of cores), summarised
+# at AMF genus x diazotroph genus level (several AMF ASVs of a genus can link to
+# the same diazotroph genus). Ranked by the number of networks with the link,
+# then by edge stability. Main text: top TABLE2_TOP rows (Tables/Table_2.docx);
+# full list: Tables/Table_2_positive_AMF_diazotroph_links.csv.
+TABLE2_TOP <- 15
 
-links_A <- amf_diaz(edges_A) %>%
-  group_by(amf, diaz) %>%
-  summarise(A_core_types = paste(sort(as.character(core_type)), collapse = "; "),
-            A_max_freq   = max(freq), .groups = "drop")
-
-table2 <- amf_diaz(edges_B) %>%
-  group_by(amf, diaz) %>%
-  summarise(n_networks_B = dplyr::n_distinct(network),
-            networks_B   = paste(network, collapse = "; "),
-            sign         = if (dplyr::n_distinct(sign) == 1) dplyr::first(sign) else "Mixed",
-            mean_freq    = mean(freq),
-            max_freq     = max(freq),
-            mean_weight  = mean(weight),
-            .groups      = "drop") %>%
-  left_join(links_A, by = c("amf", "diaz")) %>%
-  mutate(AMF_taxon        = net_D$label[amf],
-         AMF_group        = net_D$group[amf],
+pos_links <- edges_B %>%
+  filter(type == "AMF-diazotroph", sign == "Positive", stable %in% TRUE) %>%
+  mutate(amf  = ifelse(startsWith(from, "lsu|"), from, to),
+         diaz = ifelse(startsWith(from, "lsu|"), to, from),
+         AMF_genus        = net_D$group[amf],     # AMF genus (node colour group at ASV level)
          Diazotroph_genus = net_D$label[diaz],
          Diazotroph_class = net_D$group[diaz],
-         A_core_types     = tidyr::replace_na(A_core_types, "Not detected")) %>%
-  arrange(dplyr::desc(n_networks_B), dplyr::desc(mean_freq)) %>%
-  dplyr::select(AMF_taxon, AMF_group, Diazotroph_genus, Diazotroph_class, sign,
-                n_networks_B, networks_B, mean_freq, max_freq, mean_weight,
-                A_core_types, A_max_freq) %>%
-  mutate(across(c(mean_freq, max_freq, mean_weight, A_max_freq), ~ round(.x, 2)))
+         net_lab = paste0(N_group, "-N, ", sub("Hyphae ", "", as.character(core_type))),
+         net_ord = as.integer(N_group) * 10 + as.integer(core_type))
 
-table2 %>% slice_head(n = 20)                   # main-text table: top links
-write.csv(table2, "Tables/Table_2_AMF_diazotroph_links.csv", row.names = FALSE)
+table2_full <- pos_links %>%
+  group_by(AMF_genus, Diazotroph_genus, Diazotroph_class) %>%
+  summarise(n_networks = dplyr::n_distinct(network),
+            networks   = paste(unique(net_lab[order(net_ord)]), collapse = "; "),
+            n_amf_asvs = dplyr::n_distinct(amf),
+            stability  = max(freq),                  # highest edge stability for the pair
+            .groups    = "drop") %>%
+  arrange(dplyr::desc(n_networks), dplyr::desc(stability), AMF_genus, Diazotroph_genus)
+table2_full
+write.csv(table2_full, "Tables/Table_2_positive_AMF_diazotroph_links.csv", row.names = FALSE)
+
+table2 <- table2_full %>%
+  slice_head(n = TABLE2_TOP) %>%
+  transmute(`AMF genus`          = AMF_genus,
+            `Diazotroph genus`   = Diazotroph_genus,
+            `Diazotroph class`   = Diazotroph_class,
+            `Networks`           = networks,
+            `AMF ASVs`           = n_amf_asvs,
+            `Edge stability`     = sprintf("%.2f", stability))
+
+t2_note <- paste0(
+  "Stable (selected in ≥ ", sprintf("%.0f", 100 * NET_EDGE_FREQ), "% of StARS subsamples), ",
+  "positive AMF–diazotroph edges in the six N group × core type networks, ",
+  "summarised by AMF genus and diazotroph genus. Networks: N group (Low, 0–28; ",
+  "Intermediate, 56–84; High, 140–196 kg N ha⁻¹) and core type in which the link ",
+  "was detected. AMF ASVs: number of AMF ASVs of the genus linked to the diazotroph genus. ",
+  "Edge stability: highest share of StARS subsamples selecting the edge. Ranked by number of ",
+  "networks, then stability; the ", TABLE2_TOP, " strongest associations are shown ",
+  "(full list in the Supplementary data).")
+
+t2_ft <- flextable(table2) %>%
+  theme_booktabs() %>%
+  bold(part = "header") %>%
+  italic(j = c("AMF genus", "Diazotroph genus"), part = "body") %>%
+  align(j = c("AMF ASVs", "Edge stability"), align = "right", part = "all") %>%
+  font(fontname = "Times New Roman", part = "all") %>%
+  fontsize(size = 10, part = "all") %>%
+  add_footer_lines(t2_note) %>%
+  fontsize(size = 9, part = "footer") %>%
+  autofit()
+t2_ft
+save_as_docx(t2_ft, path = "Tables/Table_2.docx")
 
 
 ## Table S2: soil chemistry models (Kenward-Roger Type II F tests)
