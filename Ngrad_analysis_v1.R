@@ -461,6 +461,87 @@ residual_checks <- function(results) {
 }
 
 
+## Planned N contrasts
+## Methods: "Planned contrasts compared the unfertilized control with all
+## fertilized plots, and separately with the unlimed (28-56 kg N ha-1) and
+## limed (84-196 kg N ha-1) fertilized plots."
+## N levels are ordered 0, 28, 56, 84, 140, 196 (relabel_treatments()).
+## Liming began at 84 kg N ha-1, so 28-56 = unlimed and 84-196 = limed plots.
+N_contrasts <- list(
+  "Unfertilized vs. fertilized (28-196)"        = c(1, -1/5, -1/5, -1/5, -1/5, -1/5),
+  "Unfertilized vs. unlimed fertilized (28-56)" = c(1, -1/2, -1/2,    0,    0,    0),
+  "Unfertilized vs. limed fertilized (84-196)"  = c(1,    0,    0, -1/3, -1/3, -1/3)
+)
+fert_contrast <- N_contrasts[1]   # unfertilized vs. all fertilized only
+
+## Planned contrasts for one fit, averaged over core types (or within each
+## level of `by`, e.g. by = "core_type").
+## Two versions of each contrast are returned:
+##   * model scale (estimate, SE, CI, t, F, P): the test reported in the text.
+##     log models -> ratio of back-transformed means (Unfertilized / Fertilized);
+##     raw models -> difference in means (Unfertilized - Fertilized).
+##   * ratio of predicted means (ratio, pct_*): Unfertilized / Fertilized on the
+##     response scale, for % differences. For raw models this is computed on
+##     the log of the predicted means (delta method), as in pct_change_raw();
+##     for log models it is identical to the model-scale ratio.
+## F = t^2 on (1, df) for a single-df contrast.
+## The three contrasts are planned, so P values are unadjusted by default;
+## set adjust = "holm" (or similar) to correct across the three.
+planned_N_contrasts <- function(fit, contrasts = N_contrasts, by = NULL,
+                                adjust = "none") {
+  spec <- if (is.null(by)) ~ N_treatment else as.formula(paste("~ N_treatment |", by))
+  emm  <- emmeans(fit$lmer, spec, lmer.df = "kenward-roger")
+  stopifnot(identical(emm@levels$N_treatment, names(N_labels)))   # weights match levels
+  
+  model_scale <- contrast(emm, contrasts, adjust = adjust) %>%
+    summary(infer = TRUE, type = "response") %>%
+    as.data.frame() %>%
+    dplyr::rename(estimate = any_of(c("ratio", "estimate"))) %>%
+    dplyr::transmute(contrast = as.character(contrast), across(any_of(by)),
+                     scale    = if (fit$log_response) "ratio" else "difference",
+                     estimate, SE, df,
+                     lower.CL, upper.CL,
+                     t.ratio, F = t.ratio^2, p.value)
+  
+  ratio_scale <- regrid(emm, transform = "log") %>%
+    contrast(contrasts, adjust = adjust) %>%
+    summary(infer = TRUE, type = "response") %>%
+    as.data.frame() %>%
+    dplyr::transmute(contrast = as.character(contrast), across(any_of(by)),
+                     ratio,
+                     pct_diff    = 100 * (ratio - 1),
+                     pct_SE      = 100 * SE,
+                     pct_lower   = 100 * (lower.CL - 1),
+                     pct_upper   = 100 * (upper.CL - 1))
+  
+  dplyr::left_join(model_scale, ratio_scale, by = c("contrast", by)) %>%
+    dplyr::mutate(response = fit$response, .before = 1)
+}
+
+## Does each planned contrast differ between core types?
+## (Hyphae Suppressed vs. Hyphae Enriched, within each contrast; model scale.)
+planned_N_contrasts_by_core <- function(fit, contrasts = N_contrasts) {
+  emmeans(fit$lmer, ~ N_treatment | core_type, lmer.df = "kenward-roger") %>%
+    contrast(contrasts) %>%
+    pairs(by = "contrast") %>%
+    summary(infer = TRUE, type = "response") %>%
+    as.data.frame() %>%
+    dplyr::mutate(response = fit$response, .before = 1)
+}
+
+
+## Planned contrasts for several responses (e.g. chem_res), with BH adjustment
+## across responses within each contrast (as in anova_table()).
+planned_N_table <- function(results, ...) {
+  purrr::imap_dfr(results, function(res, nm) {
+    planned_N_contrasts(res$fit, ...) %>%
+      dplyr::mutate(variable = nm, .before = 1)
+  }) %>%
+    dplyr::group_by(contrast) %>%
+    dplyr::mutate(p_BH = p.adjust(p.value, method = "BH")) %>%
+    dplyr::ungroup()
+}
+
 ## Alpha diversity analysis 
 
 
@@ -474,7 +555,8 @@ check_fit(nif_div_res$fit)
 nif_div_res$fit$anova_t3
 nif_div_res$post$core          # core-type marginal means
 nif_div_res$post$cell
-nif_div_res$post$letters_N
+nif_div_res$post$letters_N            # Tukey-adjusted comparisons among N treatments
+planned_N_contrasts(nif_div_res$fit)  # planned contrasts: control vs. all / unlimed / limed
 nif_div <- nif_div_res$plot
 nif_div
 
@@ -489,8 +571,9 @@ lsu_div_res <- analyze_response(lsu_df, "hill",
 check_fit(lsu_div_res$fit)
 lsu_div_res$fit$anova_t3
 lsu_div_res$post$core
-lsu_div_res$post$letters_N
+lsu_div_res$post$letters_N            # Tukey-adjusted comparisons among N treatments
 emmeans(lsu_div_res$fit$lmer, ~ N_treatment, type = "response", lmer.df = "kenward-roger")
+planned_N_contrasts(lsu_div_res$fit)  # planned contrasts (ratios: log-scale model)
 lsu_div <- lsu_div_res$plot
 lsu_div
 
@@ -564,13 +647,8 @@ fun_df <- sample_df(nif) %>%
   prep_design(numeric_vars = c("n_fixation", "erh", "soil_moisture"))
 check_pairs(fun_df)
 
-# Planned N contrasts (N levels are ordered 0, 28, 56, 84, 140, 196).
-# Liming began at 84 kg N, so 28-56 = unlimed and 84-196 = limed fertilized plots.
-fert_contrast <- list("Unfertilized / Fertilized" = c(1, rep(-1/5, 5)))
-N_contrasts   <- list(
-  "Unfertilized / Unlimed fertilized (28-56)" = c(1, -1/2, -1/2, 0, 0, 0),
-  "Unfertilized / Limed fertilized (84-196)"  = c(1, 0, 0, -1/3, -1/3, -1/3)
-)
+# Planned N contrasts (N_contrasts, planned_N_contrasts()) are defined with the
+# post-hoc helpers above.
 
 # FLNF
 flnf_res <- analyze_response(
@@ -595,24 +673,13 @@ flnf <- flnf_res$plot
 flnf
 
 
-# Averaged over core types
-emmeans(flnf_res$fit$lmer, ~ N_treatment, lmer.df = "kenward-roger") %>%
-  contrast(fert_contrast) %>%
-  summary(infer = TRUE, type = "response")
+# Tukey-adjusted comparisons among N treatments
+flnf_res$post$letters_N
 
-# Within each core type
-flnf_fert_core <- emmeans(flnf_res$fit$lmer, ~ N_treatment | core_type,
-                          lmer.df = "kenward-roger") %>%
-  contrast(fert_contrast)
-summary(flnf_fert_core, infer = TRUE, type = "response")
-
-
-emmeans(flnf_res$fit$lmer, ~ N_treatment, lmer.df = "kenward-roger") %>%
-  contrast(N_contrasts) %>%
-  summary(infer = TRUE, type = "response")
-# Does the fertilization effect differ between core types?
-pairs(flnf_fert_core, by = NULL) %>%
-  summary(infer = TRUE, type = "response")
+# Planned contrasts: control vs. all fertilized, unlimed (28-56) and limed (84-196)
+planned_N_contrasts(flnf_res$fit)                       # averaged over core types
+planned_N_contrasts(flnf_res$fit, by = "core_type")     # within each core type
+planned_N_contrasts_by_core(flnf_res$fit)               # do they differ between core types?
 
 
 # ERH
@@ -630,24 +697,10 @@ emmeans(erh_res$fit$lmer, ~ N_treatment, type = "response", lmer.df = "kenward-r
 erh <- erh_res$plot
 erh
 
-# Averaged over core types
-emmeans(erh_res$fit$lmer, ~ N_treatment, lmer.df = "kenward-roger") %>%
-  contrast(fert_contrast) %>%
-  summary(infer = TRUE, type = "response")
-
-# Within each core type
-erh_fert_core <- emmeans(erh_res$fit$lmer, ~ N_treatment | core_type,
-                         lmer.df = "kenward-roger") %>%
-  contrast(fert_contrast)
-summary(erh_fert_core, infer = TRUE, type = "response")
-
-
-emmeans(erh_res$fit$lmer, ~ N_treatment, lmer.df = "kenward-roger") %>%
-  contrast(N_contrasts) %>%
-  summary(infer = TRUE, type = "response")
-# Does the fertilization effect differ between core types?
-pairs(erh_fert_core, by = NULL) %>%
-  summary(infer = TRUE, type = "response")
+# Planned contrasts: control vs. all fertilized, unlimed (28-56) and limed (84-196)
+planned_N_contrasts(erh_res$fit)                        # averaged over core types
+planned_N_contrasts(erh_res$fit, by = "core_type")      # within each core type
+planned_N_contrasts_by_core(erh_res$fit)                # do they differ between core types?
 
 
 ## Combine FLNF and ERH plots 
@@ -663,6 +716,15 @@ div_fun_wleg
 
 ggsave("Figures/Figure_1.png",
        plot = div_fun_wleg, dpi = 600, width = 10, height = 8)
+
+## Planned N contrasts for the Figure 1 responses (averaged over core types)
+fig1_res <- list(diazotroph_hill = nif_div_res, AMF_hill = lsu_div_res,
+                 FLNF = flnf_res, ERH = erh_res)
+fig1_contrasts <- purrr::imap_dfr(fig1_res, ~ planned_N_contrasts(.x$fit) %>%
+                                    dplyr::mutate(variable = .y, .before = 1)) %>%
+  dplyr::mutate(across(where(is.numeric), ~ signif(.x, 3)))
+fig1_contrasts
+write.csv(fig1_contrasts, "Tables/planned_N_contrasts_fig1.csv", row.names = FALSE)
 
 
 ## Soil chemistry: per-variable models
@@ -710,6 +772,16 @@ chem_res <- purrr::pmap(chem_spec, function(var, label, log_y) {
 # KR tests for all variables, BH-adjusted within each term
 chem_stats <- anova_table(chem_res)
 chem_stats
+
+# Planned N contrasts for all variables (control vs. all / unlimed / limed
+# fertilized plots), BH-adjusted across variables within each contrast.
+# The limed-vs-unlimed split is most informative here: pH, Ca, Mg and CEC
+# should respond mainly in the limed (84-196) plots.
+chem_contrasts <- planned_N_table(chem_res) %>%
+  dplyr::mutate(variable = set_names(chem_spec$label, chem_spec$var)[variable],
+                across(where(is.numeric), ~ signif(.x, 3)))
+chem_contrasts
+write.csv(chem_contrasts, "Tables/planned_N_contrasts_soil_chemistry.csv", row.names = FALSE)
 
 # Residual checks across variables (lmer fits)
 residual_checks(chem_res)
