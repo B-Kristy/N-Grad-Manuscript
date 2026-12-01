@@ -10,3 +10,9 @@ Brandon Kristy<sup>1,3</sup>, Lana Wheatley <sup>2</sup>, Holly Vander Stel <sup
 * Raw sequencing data is available in the sequence read archive with this link: https://www.ncbi.nlm.nih.gov/bioproject/PRJNA1562942/
 
 * If you have any questions or comments, please email Brandon Kristy (kristybr@msu.edu).
+
+* Switchgrass dry matter yield data is in ./Data/drymatteryields.csv
+* All associated metadata for all samples is in ./Data/response_variable_data.csv
+* nifH and AMF phyloseq objects include the processed OTU/ASV tables, sample data, and taxonomy pre-rarefaction.
+* Clone the repo and follow the manuscript analysis from 'Ngrad_analysis_v1.R'.
+
