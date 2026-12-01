@@ -7,6 +7,6 @@ Brandon Kristy<sup>1,3</sup>, Lana Wheatley <sup>2</sup>, Holly Vander Stel <sup
 <sup>3</sup> W.K. Kellogg Biological Station, Michigan State University, 3700 E Gull Lake Drive, Hickory Corners, MI 49060 <br />
 
 * Pre-print is available here: 
-* Raw sequencing data is available in the sequence read archive with this link:  
+* Raw sequencing data is available in the sequence read archive with this link: https://www.ncbi.nlm.nih.gov/bioproject/PRJNA1562942/
 
 * If you have any questions or comments, please email Brandon Kristy (kristybr@msu.edu).
