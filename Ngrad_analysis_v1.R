@@ -1,55 +1,99 @@
-## ==============================Intro=======================================
+## ============================== Intro =======================================
 ## Finalized analysis for the N-gradient manuscript.
 ## Experimental design:
-##     * 6 N-treatments (0, 28, 56, 84, 140, 196) accross
-##     * 4 randomized blocks (treatment block) and 
-##     * 2 ingrowth core types (hyphae Enriched; hyphae suppressed)
-##     * * 3 analytical reps of each ingrowth core per plot.
-## 
-## Response variables include:
-##    * Diazotroph hill numbers (q=1) 
-##    * AMF hill numbers (q=1)
+##    * 6 N treatments (0, 28, 56, 84, 140, 196 kg N ha-1) across
+##    * 4 randomized blocks (treatment_block) and
+##    * 2 in-growth core types (Hyphae Enriched, Hyphae Suppressed)
+##      * 3 analytical replicates of each in-growth core type per plot
+##
+## Response variables:
+##    * Diazotroph Hill numbers (q = 1)
+##    * AMF Hill numbers (q = 1)
 ##    * Diazotroph community composition (Bray-Curtis dissimilarity)
-##    * AMF community composition (Brayh-Curtis dissimilarity)
-##    * N-fixation potential (15-N incubations)
-##    * Extra-radical hyphal (ERH) length 
-##    * Soil chemistry 
-##    * * Soil moisture
-##    * * Total nitrogen
-##    * * Soil pH
-##    * * Soil Organic Matter (SOM)
-##    * * Macro-nutrients (P, K)
-##    * * Micro-nutrients (Mg, Ca, Mn, Zn, S, B, Cu, Fe)
-##  
-##  
-##  Amplicon sequencing analyses include 
-##    * Hill numbers (Alpha Diversity)
-##    * Bray-Curtis dissimilarity (Beta Diversity)
-##    * Differential Abundance Analysis (DESEQ2)
-##    * Co-occurrence Network Analysis (SpiecEasi)
+##    * AMF community composition (Bray-Curtis dissimilarity)
+##    * Free-living N fixation (FLNF) potential (15N incubations)
+##    * Extra-radical hyphal (ERH) length
+##    * Dry matter yield (plot level, GLBRC/KBS data table 234)
+##    * Soil chemistry
+##      * Soil moisture
+##      * Total N
+##      * Soil pH and buffer pH
+##      * Soil organic matter (OM)
+##      * Macronutrients (P, K)
+##      * Secondary nutrients (Ca, Mg, S), CEC and base saturations
+##      * Micronutrients (B, Cu, Fe, Mn, Zn)
+##
+## Amplicon sequencing analyses:
+##    * Hill numbers (alpha diversity)
+##    * Bray-Curtis dissimilarity (beta diversity)
+##    * Differential abundance analysis (DESeq2)
+##    * Co-occurrence network analysis (SpiecEasi)
+##
+## For questions, please contact: kristybr@msu.edu
 
 
-## For questions, please contact: kristybr@msu.edu 
+## ============================== Packages =======================================
+library(phyloseq)
+library(vegan)        # also loads permute
+library(tidyverse)
+library(cowplot)
+library(patchwork)
+library(ggrepel)
+library(ggsci)        # scale_*_npg(), scale_*_observable()
+library(ggnewscale)
+library(BRCore)
+library(hillR)
+library(glmmTMB)
+library(lmerTest)     # lmer() with Kenward-Roger anova
+library(DHARMa)
+library(emmeans)
+library(multcomp)     # cld()
+library(DESeq2)
+library(apeglm)       # lfcShrink(type = "apeglm")
+library(SpiecEasi)
+library(pulsar)
+library(flextable)
+library(officer)
+# car (leveneTest, deltaMethod, Anova) and lme4 (isSingular) are called with ::
+
+# DESeq2's Bioconductor dependencies and MASS (via multcomp) mask several
+# dplyr verbs; restore them.
+select <- dplyr::select
+rename <- dplyr::rename
+desc   <- dplyr::desc
+slice  <- dplyr::slice
+first  <- dplyr::first
+count  <- dplyr::count    # matrixStats::count (via MatrixGenerics)
 
 
-## ==============================Data Objects=======================================
+## ============================== Data objects =======================================
 ## All response variables can be found and extracted within the phyloseq
-## object's metadata. Two pre-processed amplicon datasets are available in this GitHub.
-## The raw sequencing data can be found on the NCBI Sequencing Archive: 
-## Note: The sequencing data also includes roots and bulk soil samples, but these samples are not included in this
-## manuscript analysis.
+## objects' metadata. Two pre-processed amplicon datasets are available in this GitHub.
+## The raw sequencing data can be found on the NCBI Sequence Read Archive:
+## https://www.ncbi.nlm.nih.gov/bioproject/PRJNA1562942/
+## Note: the sequencing data also include root and bulk soil samples, which are
+## not part of this manuscript's analysis.
 
-# Load phyloseq objects /w relevant metadata (Change to the relevant directory)
-# AMF dataset (unrarefied)
-lsu <- readRDS("amf_phylo.rds")
+# AMF dataset (LSU; unrarefied)
+lsu <- readRDS("Data/amf_phylo.rds")
 
-# NifH dataset (unrarefied)
-nif <- readRDS("nifH_phylo.rds")
+# Diazotroph dataset (nifH; unrarefied)
+nif <- readRDS("Data/nifH_phylo.rds")
 
 # Output folders: final figures/tables, and working figures not in the manuscript
 for (d in c("Figures", "Figures/other", "Tables")) dir.create(d, showWarnings = FALSE)
 
-# Create N Treatment labels 
+# Random seed and number of permutations used throughout
+SEED  <- 37920
+NPERM <- 9999
+
+# Save a figure as an LZW-compressed TIFF (600 dpi, inches)
+save_fig <- function(file, plot, width, height, dpi = 600) {
+  ggsave(file, plot = plot, width = width, height = height, units = "in",
+         dpi = dpi, compression = "lzw", bg = "white")
+}
+
+# N treatment labels (legend text)
 N_treatment_labels <- c(expression("SF1 (0 kg N "* ha^{-1}*")"),
                         expression("SF2 (28 kg N "* ha^{-1}*")"),
                         expression("SF3 (56 kg N "* ha^{-1}*")"),
@@ -57,18 +101,14 @@ N_treatment_labels <- c(expression("SF1 (0 kg N "* ha^{-1}*")"),
                         expression("SF6 (140 kg N "* ha^{-1}*")"),
                         expression("SF8 (196 kg N "* ha^{-1}*")"))
 
-## ==============================Rarefaction=======================================
-## Both nifH and LSU datasets will be rarefied based on a sequencing cut-off that
-## maintains sufficient depth while also maximizing the number of samples retained.
-## 
-## Multi-rarefaction will randomly subsample from the OTU over ~100 iterations 
+# Core-type point shapes, shared by every figure that uses shape for core type
+core_shapes <- c("Hyphae Suppressed" = 21, "Hyphae Enriched" = 24)
 
-## Necessary packages
-library(phyloseq)
-library(vegan)
-library(tidyverse)
-library(cowplot)
-library(BRCore)
+## ============================== Rarefaction =======================================
+## Both nifH and LSU datasets are rarefied to a sequencing depth that maintains
+## sufficient coverage while retaining as many samples as possible.
+##
+## Multi-rarefaction randomly subsamples the OTU table over 100 iterations.
 
 
 # Tidy rarefaction curves for a phyloseq object, joined to sample metadata.
@@ -104,7 +144,7 @@ rarecurve_data <- function(physeq,
 plot_rarecurve <- function(df,
                            depth,
                            xmax         = NULL,
-                           legend_title = "N Fertilization",
+                           legend_title = "N Treatment",
                            labels       = N_treatment_labels) {
   p <- ggplot(df, aes(x = Sample, y = Species, colour = N_treatment)) +
     geom_point(size = 1) +
@@ -132,7 +172,7 @@ plot_rarecurve <- function(df,
 rarefy_physeq <- function(physeq,
                           depth,
                           num_iter  = 100,
-                          seed      = 37920,
+                          seed      = SEED,
                           iteration = num_iter) {
   rarefied <- multi_rarefy(
     physeq_obj  = physeq,
@@ -152,7 +192,7 @@ nif_depth <- 3000
 lsu_depth <- 500
 
 
-## Rarefaction curves 
+## Rarefaction curves
 nif_rarecurve <- rarecurve_data(nif) %>%
   plot_rarecurve(depth = nif_depth)
 
@@ -164,12 +204,12 @@ nif_rarefaction_metrics <- add_rarefaction_metrics(data = nif)
 plot_rarefaction_metrics(nif_rarefaction_metrics)
 
 
-## Rarefy 
+## Rarefy
 nif_rfy <- rarefy_physeq(nif, depth = nif_depth)
 lsu_rfy <- rarefy_physeq(lsu, depth = lsu_depth)
 
 
-## Combine rarefaction plots 
+## Combine rarefaction plots
 leg <- get_legend(nif_rarecurve)
 
 rarecurves <- plot_grid(
@@ -186,27 +226,14 @@ rarecurves_wleg <- plot_grid(
 )
 rarecurves_wleg
 
-ggsave("Figures/Figure_S1.png",
-       plot = rarecurves_wleg, dpi = 600, width = 10, height = 5)
+save_fig("Figures/Figure_S1.tiff", rarecurves_wleg, width = 10, height = 5)
 
-## ==============================Core x N  split-plot models=======================================
+## ============================== Core type x N split-plot models =======================================
 ## Alpha diversity, FLNF, ERH and soil chemistry.
 ##
 ## Design: block > plot (N treatment) > core pair (replicate_num) > core (core type)
 ## Inference: lmer + Kenward-Roger F tests (optionally on log(y));
 ##           glmmTMB fit kept only for DHARMa residual checks.
-
-library(phyloseq)
-library(tidyverse)
-library(hillR)
-library(glmmTMB)
-library(lmerTest)   # lmer() with Kenward-Roger anova
-library(DHARMa)
-library(emmeans)
-library(multcomp)   # cld()
-library(ggsci)      # scale_*_npg()
-library(cowplot)
-library(ggrepel)
 
 
 ## Shared labels
@@ -227,7 +254,7 @@ relabel_treatments <- function(df) {
     )
 }
 
-## Data preparation 
+## Data preparation
 
 # Sample metadata from a phyloseq object, with sample IDs in `Site`.
 sample_df <- function(physeq) {
@@ -341,7 +368,7 @@ otu_group_data <- function(ps_rfy, groups) {
 
 
 
-## Models 
+## Models
 
 ## Split-plot mixed models for one response.
 ##  response     column name of the response
@@ -394,7 +421,7 @@ check_fit <- function(fit) {
 }
 
 
-## Post-hoc testing 
+## Post-hoc testing
 
 ## Model estimates (core x N cells and core-type marginal means), N-treatment
 ## letters, the raw data for plotting, and a KR ANOVA text label.
@@ -485,7 +512,7 @@ panel_figure <- function(plots, ncol = 2, legend_width = 0.35,
 }
 
 
-## One-call wrapper and multi-variable summaries 
+## One-call wrapper and multi-variable summaries
 
 # Fit, post-hoc and plot one response.
 analyze_response <- function(df, response, ylab = response, ...) {
@@ -613,10 +640,9 @@ planned_N_table <- function(results, ...) {
 }
 
 
-## Alpha diversity analysis 
+## ============================== Alpha diversity =======================================
 
-
-## nifH 
+## nifH
 nif_df <- hill_data(nif_rfy)
 check_pairs(nif_df)
 
@@ -624,7 +650,7 @@ nif_div_res <- analyze_response(nif_df, "hill",
                                 ylab = "Diazotroph Hill Num. (q=1)")
 check_fit(nif_div_res$fit)
 nif_div_res$fit$anova_t3
-nif_div_res$post$core          # core-type marginal means
+nif_div_res$post$core                 # core-type marginal means
 nif_div_res$post$cell
 nif_div_res$post$letters_N            # Tukey-adjusted comparisons among N treatments
 planned_N_contrasts(nif_div_res$fit)  # planned contrasts: control vs. all / unlimed / limed
@@ -632,7 +658,7 @@ nif_div <- nif_div_res$plot
 nif_div
 
 
-## LSU 
+## LSU
 lsu_df <- hill_data(lsu_rfy)
 check_pairs(lsu_df)
 
@@ -649,27 +675,14 @@ lsu_div <- lsu_div_res$plot
 lsu_div
 
 
-## Combine nifH-LSU diversity plots 
-div_plots_wleg <- panel_figure(list(nif_div, lsu_div))
-div_plots_wleg
+## Continuous-N model: Hill ~ core type x N (kg N ha-1) + block, random plot and pair
 
-ggsave("Figures/other/hill_num_plots.png",
-       plot = div_plots_wleg, dpi = 600, width = 10, height = 5)
-
-
-
-## Continuous-N model: log(Hill) ~ core type x N (kg N ha-1) + block, random plot and pair
-library(lmerTest)
-library(emmeans)
-library(DHARMa)
-library(dplyr)
-
-## ---- Data: same filtered cores as the categorical models -
+## ---- Data: same filtered cores as the categorical models
 add_N_num <- function(dat) dat %>% mutate(N_num = as.numeric(as.character(N_treatment)))
 dat_nif <- add_N_num(nif_div_res$fit$data)
 dat_lsu <- add_N_num(lsu_div_res$fit$data)
 
-## ---- Models: raw Hill numbers, N continuous (kg N ha-1) 
+## ---- Models: raw Hill numbers, N continuous (kg N ha-1)
 ## Random plot (N is a whole-plot factor) and core pair; block fixed
 fit_raw_cont <- function(dat) {
   lmerTest::lmer(hill ~ core_type * N_num + treatment_block + (1 | plot) + (1 | pair),
@@ -678,7 +691,7 @@ fit_raw_cont <- function(dat) {
 nif_raw <- fit_raw_cont(dat_nif)
 lsu_raw <- fit_raw_cont(dat_lsu)
 
-## ---- Residual checks 
+## ---- Residual checks
 for (m in list(nif = nif_raw, lsu = lsu_raw)) {
   sim <- simulateResiduals(m)
   plot(sim)
@@ -686,10 +699,11 @@ for (m in list(nif = nif_raw, lsu = lsu_raw)) {
 }
 VarCorr(nif_raw); VarCorr(lsu_raw)                  # a zero variance = singular fit (harmless)
 
-## ---- F tests (Kenward-Roger, Type II) 
+## ---- F tests (Kenward-Roger, Type II)
+anova(nif_raw, type = 2, ddf = "Kenward-Roger")
 anova(lsu_raw, type = 2, ddf = "Kenward-Roger")
 
-## ---- % change from 0 to 196 kg N ha-1 
+## ---- % change from 0 to 196 kg N ha-1
 ## Ratio of model-predicted means (196 / 0). The CI and SE come from the delta
 ## method on the log of the predicted means, so the CI stays positive.
 pct_change_raw <- function(m, by = NULL, N_max = 196) {
@@ -709,22 +723,28 @@ pct_change_raw <- function(m, by = NULL, N_max = 196) {
 # Averaged over core types
 pct_change_raw(nif_raw)
 pct_change_raw(lsu_raw)
-# ERH, FLNF, and soil chemistry 
 
 
-## FLNF and ERH 
+## ============================== FLNF and ERH =======================================
 # Full, unrarefied metadata (no diversity covariate needed)
 fun_df <- sample_df(nif) %>%
   prep_design(numeric_vars = c("n_fixation", "erh", "soil_moisture"))
 check_pairs(fun_df)
 
-# Planned N contrasts (N_contrasts, planned_N_contrasts()) are defined with the
-# post-hoc helpers above.
+# Core-type effect as a ratio of back-transformed means (Enriched / Suppressed)
+# for log-scale models, with % difference
+core_ratio <- function(fit) {
+  emmeans(fit$lmer, ~ core_type, lmer.df = "kenward-roger") %>%
+    pairs(reverse = TRUE, type = "response") %>%
+    summary(infer = TRUE) %>%
+    as.data.frame() %>%
+    dplyr::mutate(pct_diff = 100 * (ratio - 1), pct_SE = 100 * SE)
+}
 
 # FLNF
 flnf_res <- analyze_response(
   fun_df, "n_fixation",
-  covariates = c("soil_moisture"),
+  covariates   = "soil_moisture",
   ylab         = expression(FLNF ~ ("µg" ~ N ~ g^-1 ~ dry ~ soil ~ day^-1)),
   log_response = TRUE
 )
@@ -732,17 +752,10 @@ check_fit(flnf_res$fit)
 flnf_res$fit$anova_t3
 emmeans(flnf_res$fit$lmer, ~ N_treatment, type = "response", lmer.df = "kenward-roger")
 flnf_res$post$core
-
-emmeans(flnf_res$fit$lmer, ~ core_type, lmer.df = "kenward-roger") %>%
-  pairs(type = "response") %>% summary(infer = TRUE)
-
-emmeans(flnf_res$fit$lmer, ~ core_type, lmer.df = "kenward-roger") %>%
-  pairs(reverse = TRUE, type = "response") %>%   # Suppressed / Enriched
-  summary(infer = TRUE)
+core_ratio(flnf_res$fit)        # Enriched / Suppressed
 
 flnf <- flnf_res$plot
 flnf
-
 
 # Tukey-adjusted comparisons among N treatments
 flnf_res$post$letters_N
@@ -826,14 +839,7 @@ dplyr::bind_rows(
   dplyr::filter(term %in% terms_of_interest) %>%
   dplyr::select(model, term, NumDF, DenDF, F = `F value`, p = `Pr(>F)`)
 
-# Core-type effect (Suppressed / Enriched) in each model
-core_ratio <- function(fit) {
-  emmeans(fit$lmer, ~ core_type, lmer.df = "kenward-roger") %>%
-    pairs(reverse = TRUE, type = "response") %>%
-    summary(infer = TRUE) %>%
-    as.data.frame() %>%
-    dplyr::mutate(pct_diff = 100 * (ratio - 1), pct_SE = 100 * SE)
-}
+# Core-type effect (Enriched / Suppressed) in each model
 dplyr::bind_rows(base = core_ratio(flnf_sub_base), with_covariates = core_ratio(flnf_sub_cov),
                  .id = "model")
 
@@ -868,7 +874,7 @@ write.csv(dplyr::mutate(flnf_cov_effects, across(where(is.numeric), ~ signif(.x,
 erh_res <- analyze_response(
   fun_df, "erh",
   ylab         = expression("ERH" * " (mm " * g^{-1} * " soil)"),
-  covariates   = c("soil_moisture"),
+  covariates   = "soil_moisture",
   log_response = TRUE
 )
 check_fit(erh_res$fit)
@@ -885,19 +891,11 @@ planned_N_contrasts(erh_res$fit, by = "core_type")      # within each core type
 planned_N_contrasts_by_core(erh_res$fit)                # do they differ between core types?
 
 
-## Combine FLNF and ERH plots 
-fun_plots_wleg <- panel_figure(list(flnf, erh))
-fun_plots_wleg
-
-ggsave("Figures/other/flnf_erh_plots.png",
-       plot = fun_plots_wleg, dpi = 600, width = 10, height = 5)
-
-# Diversity + function (Figure 1)
+## Figure 1: diversity (A, B) and function (C, D)
 div_fun_wleg <- panel_figure(list(nif_div, lsu_div, flnf, erh))
 div_fun_wleg
 
-ggsave("Figures/Figure_1.png",
-       plot = div_fun_wleg, dpi = 600, width = 10, height = 8)
+save_fig("Figures/Figure_1.tiff", div_fun_wleg, width = 10, height = 8)
 
 ## Planned N contrasts for the Figure 1 responses (averaged over core types)
 fig1_res <- list(diazotroph_hill = nif_div_res, AMF_hill = lsu_div_res,
@@ -909,17 +907,15 @@ fig1_contrasts
 write.csv(fig1_contrasts, "Tables/planned_N_contrasts_fig1.csv", row.names = FALSE)
 
 
-## Soil chemistry: per-variable models
-## Drop-in replacement for the "Soil chemistry" section of ngrad_full_analysis.R
-## (from "## Soil chemistry: per-variable models" through the PCA).
-##
-##   1. Core-only split-plot models (unchanged; Table S2): N, core type, N x core
-##   2. Core-type effect sizes as % differences (corrected for log-scale models)
+## ============================== Soil chemistry =======================================
+##   1. Core-only split-plot models (Table S2): N, core type, N x core type
+##   2. Core-type effect sizes as % differences (correct for log-scale models)
 ##   3. Reference soils: for every variable with a significant core-type effect
 ##      (BH-adjusted), refit with three groups (Hyphae Suppressed, Hyphae
 ##      Enriched, Reference soil) and test all pairwise differences
-##   4. Figure: core-only estimates as before, plus reference soils as a grey
-##      third series in the panels with a core-type effect
+##   4. Figure S3: core-only estimates, plus reference soils as a grey third
+##      series in the panels with a core-type effect
+##   5. PCA of soil chemistry (working figure)
 ##
 ## Reference soils = soil collected around the in-growth cores at harvest
 ## (core_type == "Reference"). They are field soil (intact, with roots, no
@@ -993,8 +989,6 @@ residual_checks(chem_res)
 ##   log-scale fits: ratio of back-transformed (geometric) means, exp(difference
 ##                   on the log scale); SE by the delta method
 ##   identity fits:  ratio of the two means; SE by the delta method
-## The earlier version took b[1] / b[2] from emmeans() directly, which for log
-## models (OM, Fe, Mn, Zn, ...) divides two LOG means; that is not a % change.
 ## p-values: pairwise tests (Tukey within each variable; with two core types
 ## this is the same as the core-type F test).
 core_effects <- function(fit, adjust = "tukey") {
@@ -1137,7 +1131,7 @@ write.csv(mutate(chem_ref_contrasts, across(where(is.numeric), ~ signif(.x, 3)))
           "Tables/Table_S2c_reference_contrasts.csv", row.names = FALSE)
 
 
-## 4. Figure: core-only estimates, plus reference soils (grey) where core type
+## 4. Figure S3: core-only estimates, plus reference soils (grey) where core type
 ## was significant. Core estimates and N letters come from the core-only models
 ## (Table S2). Reference estimates come from the three-group models. Panels with
 ## a reference series have the three-group letters (Tukey, alpha = 0.05) in the
@@ -1146,7 +1140,7 @@ write.csv(mutate(chem_ref_contrasts, across(where(is.numeric), ~ signif(.x, 3)))
 # Fixed x offsets (reference between the two cores) instead of dodging, so the
 # two cores sit in the same place in every panel, with or without a reference series
 core_offsets <- c("Hyphae Suppressed" = -0.22, "Reference" = 0, "Hyphae Enriched" = 0.22)
-core_cols    <- c("Hyphae Suppressed" = ggsci::pal_npg()(2)[1],   # same colours as before
+core_cols    <- c("Hyphae Suppressed" = ggsci::pal_npg()(2)[1],   # same colours as plot_response()
                   "Reference"         = "grey55",
                   "Hyphae Enriched"   = ggsci::pal_npg()(2)[2])
 core_legend  <- c("Hyphae Suppressed" = "Hyphae Suppressed",
@@ -1191,7 +1185,7 @@ plot_response_ref <- function(post, ylab, ncol = 4) {
     )
 }
 
-# Core-only model estimates for all variables (as before)
+# Core-only model estimates for all variables
 chem_post <- combine_posthoc(chem_res, labels = chem_label[names(chem_res)])
 
 # Reference series: cell estimates and raw values from the three-group models
@@ -1252,13 +1246,10 @@ chem_post_ref$letters_N <- chem_post_ref$letters_N %>%
 chem_trends <- plot_response_ref(chem_post_ref, ylab = "Model estimate (95% CI)", ncol = 4)
 chem_trends
 
-# Manuscript numbering: this is Figure S3 in draft 4.1 (Figure S2 is yield).
-# The file name is kept so the later Figure_S3.png (AMF DESeq2) is not overwritten.
-ggsave("Figures/Figure_S2.png",
-       plot = chem_trends, dpi = 600, width = 15, height = 15)
+save_fig("Figures/Figure_S3.tiff", chem_trends, width = 15, height = 15)
 
 
-## Soil chemistry: PCA (unchanged)
+## 5. PCA (working figure)
 chem_pca_df <- sample_df(nif) %>%
   prep_design(numeric_vars = chem_spec$var) %>%   # Reference cores dropped by default
   dplyr::select(Site, N_treatment, core_type, all_of(chem_spec$var)) %>%
@@ -1304,8 +1295,8 @@ chem_pca <- ggplot(chem_ord_sum, aes(x = Mean_PC1, y = Mean_PC2)) +
                   box.padding = 0.25, point.padding = 0.15,
                   segment.color = "grey50", segment.size = 0.3,
                   max.overlaps = Inf) +
-  scale_shape_manual(name = "Core Type", values = c(21, 24)) +
-  scale_fill_viridis_d(name = "N Treatment") +
+  scale_shape_manual(name = "Core Type", values = core_shapes) +
+  scale_fill_viridis_d(name = "N Treatment", labels = N_treatment_labels) +
   labs(x = paste0("PC1 (", round(percent_var[1], 1), "%)"),
        y = paste0("PC2 (", round(percent_var[2], 1), "%)")) +
   guides(fill = guide_legend(override.aes = list(shape = 21))) +
@@ -1320,8 +1311,9 @@ chem_pca <- ggplot(chem_ord_sum, aes(x = Mean_PC1, y = Mean_PC2)) +
   )
 chem_pca
 
-ggsave("Figures/other/soil_chem_PCA.png",
-       plot = chem_pca, dpi = 600, width = 8, height = 5)
+save_fig("Figures/other/soil_chem_PCA.tiff", chem_pca, width = 8, height = 5)
+
+
 ## ============================== Dry matter yield (2024) =======================================
 ## Data: GLBRC/KBS dry matter yields, data table 234
 ##   https://data.sustainability.glbrc.org/datatables/234
@@ -1330,35 +1322,23 @@ ggsave("Figures/other/soil_chem_PCA.png",
 ##
 ## Yield is one value per plot, so plot is the unit of replication here:
 ##   RCBD linear model  yield ~ N_treatment + block   (no core type, no random effects)
-## fitted to the 6 N rates sampled for the microbial work (24 plots).
-## The field also has 112 and 168 kg N ha-1 plots; they are used only for the
-## yield response curve (linear-plateau, all 8 rates).
+## fitted to the 6 N rates sampled for the microbial work (24 plots) for the
+## ANOVA and planned contrasts. The field also has 112 and 168 kg N ha-1 plots;
+## they are used for the yield response curve (linear-plateau) and for the figure,
+## whose means, CIs and Tukey letters come from the same RCBD model refit to all
+## 8 rates (32 plots).
 ##
 ## lb N acre-1 -> kg N ha-1 (x 1.12, rounded to the labels used throughout):
 ##   0 -> 0, 25 -> 28, 50 -> 56, 75 -> 84, 100 -> 112, 125 -> 140, 150 -> 168, 175 -> 196
 ## Assumes the table's `replicate` is the same block as `treatment_block`.
-library(tidyverse)
-library(emmeans)
-library(multcomp)   # cld()
 
-yield_file <- "drymatteryields.csv"   
+yield_file <- "Data/drymatteryields.csv"
 YIELD_YEAR <- 2024
-
-dir.create("Tables", showWarnings = FALSE)
-dir.create("Figures/other", recursive = TRUE, showWarnings = FALSE)
 
 yield_N_levels <- c(0, 28, 56, 84, 140, 196)                    # sampled for microbes
 yield_N_breaks <- c(0, 28, 56, 84, 112, 140, 168, 196)          # all field rates
 N_lb_to_kg     <- setNames(yield_N_breaks, c(0, 25, 50, 75, 100, 125, 150, 175))
-
-# Planned contrasts (same weights as N_contrasts in the split-plot section)
-if (!exists("N_contrasts")) {
-  N_contrasts <- list(
-    "Unfertilized vs. fertilized (28-196)"        = c(1, -1/5, -1/5, -1/5, -1/5, -1/5),
-    "Unfertilized vs. unlimed fertilized (28-56)" = c(1, -1/2, -1/2,    0,    0,    0),
-    "Unfertilized vs. limed fertilized (84-196)"  = c(1,    0,    0, -1/3, -1/3, -1/3)
-  )
-}
+# Planned contrasts use N_contrasts from the split-plot section (same weights)
 
 ## Data
 # 26 metadata lines precede the header; the row after the header holds units
@@ -1378,7 +1358,11 @@ stopifnot(!anyNA(yield$N_kg), !anyNA(yield$yield_mg_ha),
 
 # The 24 plots of the microbial design
 yield_s <- yield %>%
-  filter(N_kg %in% yield_N_breaks) %>%
+  filter(N_kg %in% yield_N_levels) %>%
+  mutate(N_treatment = factor(N_kg, levels = yield_N_levels))
+
+# All 32 field plots (8 rates), used for the figure
+yield_f <- yield %>%
   mutate(N_treatment = factor(N_kg, levels = yield_N_breaks))
 
 # Means by N rate (all 8 field rates)
@@ -1464,11 +1448,21 @@ if (!is.null(yield_lp)) {
 }
 
 
-## Figure: plots (sampled = filled, other field rates = open), model means +/- 95% CI
-## for the sampled rates, Tukey letters, and the linear-plateau fit
-yield_means <- as.data.frame(yield_emm) %>%
+## Figure: plots (in-growth cores = filled, other field rates = open), model means
+## +/- 95% CI for all 8 rates, Tukey letters, and the linear-plateau fit.
+## Means, CIs and letters come from the RCBD refit to all 32 plots, so the letters
+## compare all 8 rates (they can differ from yield_letters, which compares 6).
+yield_lm_all  <- lm(yield_mg_ha ~ N_treatment + treatment_block, data = yield_f)
+yield_emm_all <- emmeans(yield_lm_all, ~ N_treatment)
+yield_letters_all <- cld(yield_emm_all, Letters = letters, adjust = "tukey",
+                         reversed = TRUE) %>%
+  as.data.frame() %>%
+  mutate(.group = trimws(.group))
+yield_letters_all
+
+yield_means <- as.data.frame(yield_emm_all) %>%
   mutate(N_kg = as.numeric(as.character(N_treatment))) %>%
-  left_join(dplyr::select(yield_letters, N_treatment, .group), by = "N_treatment")
+  left_join(dplyr::select(yield_letters_all, N_treatment, .group), by = "N_treatment")
 y_top <- max(yield$yield_mg_ha) * 1.07
 
 yield_curve_layer <- if (!is.null(yield_lp)) {
@@ -1481,7 +1475,7 @@ yield_curve_layer <- if (!is.null(yield_lp)) {
 yield_plot <- ggplot() +
   yield_curve_layer +
   geom_point(data = yield, aes(N_kg, yield_mg_ha, fill = sampled),
-             shape = 21, size = 2.6, alpha = 0.7, colour = "black",
+             shape = 21, size = 3.6, alpha = 0.7, colour = "black",
              position = position_jitter(width = 2, height = 0, seed = 1)) +
   geom_errorbar(data = yield_means, aes(x = N_kg, ymin = lower.CL, ymax = upper.CL),
                 width = 6, linewidth = 0.8) +
@@ -1500,7 +1494,7 @@ yield_plot <- ggplot() +
         legend.position = "bottom")
 yield_plot
 
-ggsave("Figures/other/yield_2024.png", plot = yield_plot, dpi = 600, width = 7, height = 5)
+save_fig("Figures/Figure_S2.tiff", yield_plot, width = 7, height = 5)
 
 
 ## Tables
@@ -1513,13 +1507,17 @@ write.csv(bind_rows(
                                 difference, ratio, pct_diff, pct_lower, pct_upper)) %>%
     mutate(across(where(is.numeric), ~ signif(.x, 3))),
   "Tables/yield_2024_tests.csv", row.names = FALSE)
+write.csv(mutate(dplyr::select(yield_letters_all, N_treatment, emmean, SE, df,
+                               lower.CL, upper.CL, .group),
+                 across(where(is.numeric), ~ signif(.x, 3))),
+          "Tables/yield_2024_figure_means_8rates.csv", row.names = FALSE)
 if (!is.null(yield_lp)) {
   write.csv(mutate(yield_lp_table, across(where(is.numeric), ~ signif(.x, 3))),
             "Tables/yield_2024_linear_plateau.csv", row.names = FALSE)
 }
 
-## 
-## ============================== Beta Diversity Analysis =======================================
+
+## ============================== Beta diversity =======================================
 ## Community composition: nifH (diazotrophs) and LSU (AMF)
 ##   * split-plot PERMANOVA (both datasets), accounting for core pairs
 ##   * NMDS ordinations + envfit vectors (both datasets)
@@ -1538,13 +1536,7 @@ if (!is.null(yield_lp)) {
 ##   core_type       = applied within pairs; core_type and N x core_type are
 ##                     tested against the within-pair residual by permuting
 ##                     core labels within pairs
-
-library(vegan)
-library(permute)
-library(patchwork)
-
-SEED  <- 37920
-NPERM <- 9999
+## SEED and NPERM are set at the top of the script.
 
 ## Helper functions
 
@@ -1709,7 +1701,7 @@ plot_ord <- function(ord, meta, vec_sig) {
     geom_label_repel(data = vec_sig, inherit.aes = FALSE,
                      aes(x = NMDS1, y = NMDS2, label = name),
                      fontface = "bold", size = 3.5, min.segment.length = Inf) +
-    scale_shape_manual(name = "Core Type", values = c(21, 22)) +
+    scale_shape_manual(name = "Core Type", values = core_shapes) +
     scale_fill_viridis_d(name = "N Treatment", labels = N_treatment_labels) +
     guides(fill = guide_legend(override.aes = list(shape = 21))) +
     labs(x = "NMDS1", y = "NMDS2") +
@@ -1735,8 +1727,8 @@ nif_meta   <- get_meta(nif_ps)
 lsu_meta   <- get_meta(lsu_ps)
 nif_meta_m <- get_meta(nif_ps_matched)
 
-check_pairs(nif_meta)   # LSU: the two outliers leave their partner cores unpaired
-check_pairs(lsu_meta)
+check_pairs(nif_meta)
+check_pairs(lsu_meta)   # the two LSU outliers leave their partner cores unpaired
 
 nif_bray   <- phyloseq::distance(nif_ps,         method = "bray")
 lsu_bray   <- phyloseq::distance(lsu_ps,         method = "bray")
@@ -1806,12 +1798,10 @@ fig_ord <- (p_nif | p_lsu) + plot_layout(guides = "collect") +
   theme(plot.tag = element_text(face = "bold", size = 16))   # match the cowplot panel labels
 fig_ord
 
-ggsave("Figures/Figure_2.png",
-       plot = fig_ord, dpi = 600, width = 12, height = 5)
+save_fig("Figures/Figure_2.tiff", fig_ord, width = 12, height = 5)
 
 
-
-## ============================== Differential Abundance (DESeq2) =======================================
+## ============================== Differential abundance (DESeq2) =======================================
 ## Raw (unrarefied) counts. DESeq2 has no random effects, and N is a
 ## whole-plot factor, so replicate cores are pseudobulked (counts summed)
 ## within each plot x core type: each plot is then one replicate of N.
@@ -1837,18 +1827,6 @@ ggsave("Figures/Figure_2.png",
 ## `core` (Suppressed = reference, Enriched) is a syntactic copy of core_type
 ## for DESeq2 coefficient names; core_type keeps the display labels.
 ## Block is fixed (it also absorbs harvest date, which is confounded with block).
-
-library(DESeq2)
-library(apeglm)     # lfcShrink(type = "apeglm")
-
-# DESeq2's Bioconductor dependencies mask several dplyr verbs; restore them.
-# Re-run these lines if an earlier section is re-run after DESeq2 is loaded.
-select <- dplyr::select
-rename <- dplyr::rename
-desc   <- dplyr::desc
-slice  <- dplyr::slice
-first  <- dplyr::first
-count  <- dplyr::count    # matrixStats::count (via MatrixGenerics)
 
 ## Helper functions
 
@@ -2062,11 +2040,14 @@ top_responders <- function(res, top_n = 20) {
 #   labels: names of the three response groups (top to bottom)
 #   strips: single panel only - label response groups with side strips;
 #           otherwise groups are separated by dashed lines
-#   size_by_padj: scale point size by -log10(padj)
+#   size_by_padj: scale point size by -log10(padj) (add padj_size_scale())
+#   point_size, segment_width, sep_width: mark sizes (point_size is used
+#           when size_by_padj = FALSE)
 plot_lollipop <- function(df, fill_var, fill_scale, y_lab, fill_lab, x_lab = "",
                           facet = NULL,
                           labels = c("Positive", "Divergent", "Negative"),
-                          strips = is.null(facet), size_by_padj = FALSE) {
+                          strips = is.null(facet), size_by_padj = FALSE,
+                          point_size = 4, segment_width = 1, sep_width = 0.5) {
   df <- order_by_response(df, group = facet, labels = labels)
   facet_vars <- if (is.null(facet)) character(0) else facet
   
@@ -2082,16 +2063,15 @@ plot_lollipop <- function(df, fill_var, fill_scale, y_lab, fill_lab, x_lab = "",
   points <- if (size_by_padj) {
     geom_point(aes(fill = .data[[fill_var]], size = log10padj), shape = 21)
   } else {
-    geom_point(aes(fill = .data[[fill_var]]), shape = 21, size = 4)
+    geom_point(aes(fill = .data[[fill_var]]), shape = 21, size = point_size)
   }
   
   p <- ggplot(df, aes(x = log2FoldChange, y = Taxon_y)) +
     geom_vline(xintercept = 0, colour = "grey40") +
     geom_segment(aes(x = 0, xend = log2FoldChange, yend = Taxon_y),
-                 linewidth = 1, alpha = 0.8, colour = "black") +
+                 linewidth = segment_width, alpha = 0.8, colour = "black") +
     points +
     fill_scale +
-    guides(size = "none") +
     scale_y_discrete(labels = function(x) sub("___.*$", "", x)) +
     scale_x_continuous(expand = expansion(mult = c(0.1, 0.1))) +
     labs(x = x_lab, y = y_lab, fill = fill_lab) +
@@ -2105,9 +2085,23 @@ plot_lollipop <- function(df, fill_var, fill_scale, y_lab, fill_lab, x_lab = "",
   }
   if (!strips || !is.null(facet)) {
     p <- p + geom_hline(data = seps, aes(yintercept = yintercept),
-                        linetype = 2, colour = "grey50")
+                        linetype = 2, colour = "grey50", linewidth = sep_width)
   }
   p
+}
+
+# Cap -log10(padj) so a few extreme taxa do not set the point-size range
+P_CAP <- 7.4
+cap_padj <- function(df, cap = P_CAP) dplyr::mutate(df, log10padj = pmin(log10padj, cap))
+
+# Point-size scale for size_by_padj = TRUE (labelled in adjusted p)
+padj_size_scale <- function(range = c(3, 5.5), cap = P_CAP) {
+  scale_size_continuous(name   = "Adjusted p",
+                        range  = range,
+                        limits = c(-log10(0.05), cap),
+                        breaks = c(-log10(0.05), 3, 6, cap),
+                        guide = "none",
+                        labels = NULL)
 }
 
 core_da_labels <- c("Enriched", "Divergent", "Depleted")   # core-type lollipop groups
@@ -2115,7 +2109,7 @@ N_slope_lab    <- expression("Slope across nitrogen gradient (log"[2]*
                                " fold change per 20 kg N ha"^-1*")")
 
 
-## nifH ######################################
+## nifH
 
 ### Sample units
 nif_subset    <- soil_cores(nif)                          # raw counts, soil cores only
@@ -2144,16 +2138,7 @@ nif_cores_paired   <- paired_cores(nif_subset)
 nif_core_da_pairs  <- core_type_da_pairs(nif_cores_paired, nif_tax_ranks)
 compare_core_models(res_coretype, nif_core_da_pairs$res)
 
-# Core-type responders (Figure 3A, assembled at the end of the script)
-deseq_core_nif <- plot_lollipop(nif_top_core,
-                                fill_var     = "Phylum",
-                                fill_scale   = scale_fill_observable(),
-                                y_lab        = "Diazotroph Taxon",
-                                fill_lab     = "Diazotroph Phylum",
-                                x_lab        = "log2 fold change (Hyphae Enriched vs Suppressed)",
-                                labels       = core_da_labels,
-                                size_by_padj = TRUE)
-deseq_core_nif
+# Core-type responders are plotted in Figure 3A (Manuscript figures section)
 
 # Do hyphae-enriched OTUs predict FLNF? (core level: plot and pair random effects)
 nif_enriched_otus <- nif_top_core %>% filter(log2FoldChange > 0) %>% pull(OTU)
@@ -2188,15 +2173,7 @@ nif_sig_N <- res_within_core %>%
   mutate(direction = if_else(log2FoldChange > 0, "Positive", "Negative"))
 dplyr::count(nif_sig_N, core_type, direction)
 
-# Top N responders per core type (Figure 4A)
-deseq_nif <- plot_lollipop(top_responders(res_within_core),
-                           fill_var   = "Phylum",
-                           fill_scale = scale_fill_observable(),
-                           y_lab      = "Diazotroph Taxon",
-                           fill_lab   = "Diazotroph Phylum",
-                           x_lab      = N_slope_lab,
-                           facet      = "core_type")
-deseq_nif
+# Top N responders per core type are plotted in Figure 4A (Manuscript figures section)
 
 
 ### Compare N responses between core types
@@ -2298,7 +2275,7 @@ outliers_below <- nif_N_neg %>% filter(outlier_group == grp_sup) %>% arrange(dpl
 outliers_above
 outliers_below
 
-# N responses with labelled outliers (Figure S4A)
+# N responses with labelled outliers (Figure S5A)
 N_curve <- ggplot(nif_N_neg, aes(x = log2FoldChange__HyphaeEnriched,
                                  y = log2FoldChange__HyphaeSuppressed)) +
   geom_abline(slope = 1, intercept = 0, linetype = 2, linewidth = 1) +
@@ -2329,7 +2306,7 @@ nif_outlier_flnf <- fit_models(nif_outlier_df, "n_fixation",
 check_fit(nif_outlier_flnf)
 nif_outlier_flnf$anova_t2
 
-# Outlier abundance vs FLNF (Figure S4B)
+# Outlier abundance vs FLNF (Figure S5B)
 nif_outlier_long <- nif_outlier_df %>%
   filter(!is.na(n_fixation)) %>%
   dplyr::select(Site, n_fixation, Hyphae_Enriched_Sensitive, Hyphae_Suppressed_Sensitive) %>%
@@ -2367,7 +2344,7 @@ flnf_outlier_plot <- ggplot(nif_outlier_long, aes(x = Relative_Abundance, y = n_
   theme(panel.grid.minor = element_blank())
 flnf_outlier_plot
 
-# Figure S4: N-response outliers and FLNF (legend below)
+# Figure S5: N-response outliers and FLNF (legend below)
 common_theme <- theme(plot.margin  = margin(10, 10, 10, 10),
                       legend.position = "none",
                       axis.title.y = element_text(margin = margin(r = 12)),
@@ -2381,10 +2358,10 @@ fig_N_outliers <- plot_grid(
 )
 fig_N_outliers
 
-ggsave("Figures/Figure_S4.png", plot = fig_N_outliers, dpi = 600, width = 16, height = 7.5)
+save_fig("Figures/Figure_S5.tiff", fig_N_outliers, width = 16, height = 7.5)
 
 
-## LSU ######################################
+## LSU
 
 ### Sample units (same outlier cores dropped as in the beta diversity analysis)
 lsu_subset    <- soil_cores(lsu, drop = lsu_outliers)     # raw counts, soil cores only
@@ -2412,18 +2389,19 @@ lsu_cores_paired  <- paired_cores(lsu_subset)
 lsu_core_da_pairs <- core_type_da_pairs(lsu_cores_paired, lsu_tax_ranks)
 compare_core_models(res_coretype_lsu, lsu_core_da_pairs$res)
 
-# Core-type responders (Figure S3)
-deseq_core_lsu <- plot_lollipop(lsu_top_core,
+# Core-type responders (Figure S4)
+deseq_core_lsu <- plot_lollipop(cap_padj(lsu_top_core),
                                 fill_var     = "family",
                                 fill_scale   = scale_fill_npg(),
                                 y_lab        = "AMF Taxon",
                                 fill_lab     = "AMF Family",
                                 x_lab        = "log2 fold change (Hyphae Enriched vs Suppressed)",
                                 labels       = core_da_labels,
-                                size_by_padj = TRUE)
+                                size_by_padj = TRUE) +
+  padj_size_scale()
 deseq_core_lsu
 
-ggsave("Figures/Figure_S3.png", plot = deseq_core_lsu, dpi = 600, width = 10, height = 7)
+save_fig("Figures/Figure_S4.tiff", deseq_core_lsu, width = 10, height = 7)
 
 
 ### Core-type x N interaction
@@ -2441,38 +2419,10 @@ dplyr::count(lsu_sig_N, core_type, direction)
 # AMF taxa whose N response differs between core types
 filter(lsu_slope_diff, !is.na(padj), padj < 0.05)
 
-# Top N responders per core type (Figure 4B)
-deseq_lsu <- plot_lollipop(top_responders(res_within_core_lsu),
-                           fill_var   = "family",
-                           fill_scale = scale_fill_npg(),
-                           y_lab      = "AMF Taxon",
-                           fill_lab   = "AMF Family",
-                           x_lab      = N_slope_lab,
-                           facet      = "core_type")
-deseq_lsu
+# Top N responders per core type are plotted in Figure 4B (Manuscript figures section)
 
 
-## Figure 4: N responders, nifH and LSU ######
-# Remove legends, align panels vertically, then add legends back
-aligned <- cowplot::align_plots(deseq_nif + theme(legend.position = "none"),
-                                deseq_lsu + theme(legend.position = "none"),
-                                align = "v", axis = "l")
-
-nif_row <- plot_grid(aligned[[1]], cowplot::get_legend(deseq_nif),
-                     ncol = 2, rel_widths = c(1, 0.25),
-                     labels = c("A", ""), label_fontface = "bold", label_size = 16)
-lsu_row <- plot_grid(aligned[[2]], cowplot::get_legend(deseq_lsu),
-                     ncol = 2, rel_widths = c(1, 0.25),
-                     labels = c("B", ""), label_fontface = "bold", label_size = 16)
-
-fig_deseq_N <- plot_grid(nif_row, lsu_row, ncol = 1)
-fig_deseq_N
-
-ggsave("Figures/Figure_4.png", plot = fig_deseq_N, dpi = 600, width = 17, height = 10)
-
-
-
-## ============================== Co-occurrence Networks (SpiecEasi) =======================================
+## ============================== Co-occurrence networks (SpiecEasi) =======================================
 ## AMF-diazotroph networks. Diazotrophs: genus level; AMF: ASV level by
 ## default (NET_LSU_RANK = "genus" for genus level). Each domain has its own
 ## pool filter, so the finer AMF resolution does not inflate the taxon count.
@@ -2512,10 +2462,6 @@ ggsave("Figures/Figure_4.png", plot = fig_deseq_N, dpi = 600, width = 17, height
 ## checked this way (refitting at a fixed lambda with fewer cores inflates them).
 ## Runtime: with NET_RUN_TESTS = TRUE and NET_N_PERM = 999, analysis B refits
 ## 6 networks x 999 x 2 test types. Set NET_RUN_TESTS <- FALSE while iterating.
-
-library(SpiecEasi)
-library(pulsar)
-library(ggnewscale)
 
 ### Parameters
 NET_LSU_RANK   <- "asv"  # AMF resolution: "asv" or "genus"
@@ -3105,7 +3051,6 @@ if (NET_RUN_SUBSAMPLE) {
 
 
 ## Combined tables
-dir.create("Tables", showWarnings = FALSE)
 
 net_metrics <- bind_rows(`A: core type`       = met_A,
                          `B: N group x core`  = met_B,
@@ -3147,7 +3092,7 @@ net_fig_C <- plot_cross_network(edges_C, net_D, facet_wrap(~ N_group, nrow = 1),
                                 "C. N group (core types pooled)")
 net_fig_A; net_fig_B; net_fig_C
 
-# Saved as Figure 5A (analysis B) and Figure S5 (analyses A and C) at the end of the script
+# Saved as Figures 3B (analysis A), 5A (analysis B) and S6 (analyses A and C) in the Manuscript figures section
 
 
 ## ============================== Network-linked diazotrophs and FLNF =======================================
@@ -3270,7 +3215,7 @@ link_plot <- ggplot() +
   facet_wrap(~ set, scales = "free_x", nrow = 2) +
   scale_y_log10() +
   scale_fill_viridis_d(name = "N Treatment", labels = N_treatment_labels, drop = FALSE) +
-  scale_shape_manual(name = "Core Type", values = c(21, 24)) +
+  scale_shape_manual(name = "Core Type", values = core_shapes) +
   guides(fill = guide_legend(override.aes = list(shape = 21))) +
   labs(x = "Relative abundance of the network's linked diazotroph genera",
        y = expression(FLNF ~ ("µg" ~ N ~ g^-1 ~ dry ~ soil ~ day^-1))) +
@@ -3371,17 +3316,17 @@ link_within_plot
 write.csv(link_genera, "Tables/network_linked_genera.csv",       row.names = FALSE)
 write.csv(link_tests,  "Tables/network_linked_genera_FLNF.csv",  row.names = FALSE)
 write.csv(link_within_tests, "Tables/network_linked_genera_FLNF_within_network.csv", row.names = FALSE)
-# Saved as Figure S6 (A: all cores, B: network cores) at the end of the script
+# Saved as Figure S7 (A: all cores, B: network cores) in the Manuscript figures section
 
-## ============================== Manuscript figures 3-5: print-size versions =======================================
-## Replaces the Figure 3, Figure 4 and Figure 5 blocks of ngrad_full_analysis.R.
+## ============================== Manuscript figures =======================================
+## Figures 3-5 (print size), Figures S6-S7, and Tables 1, 2, S2 and S3.
 ## Run after the DESeq2 and network sections (needs nif_top_core,
-## res_within_core, res_within_core_lsu, edges_A, edges_B, met_A, met_B,
-## null_A, test_A, net_D, amf_pal, diaz_pal, fig5_B, fig5_C).
+## res_within_core, res_within_core_lsu, edges_A, edges_B, edges_C, met_A,
+## met_B, null_A, test_A, net_D, amf_pal, diaz_pal, link_plot, link_within_plot).
 ##
-## All three figures are built at final print width (180 mm = 7.1 in; double
-## column) instead of 14-21 in, so the sizes below are the printed sizes:
-## text 7.5-9 pt, panel letters 12 pt. Saved as PNG (600 dpi) and vector PDF.
+## Figures 3-5 are built at final print width (180 mm = 7.1 in; double column),
+## so the sizes below are the printed sizes: text 7.5-9 pt, panel letters 12 pt.
+## Saved as TIFF (600 dpi, LZW compression).
 ## Per-guide legend positions (edge legends below the networks) need ggplot2 >= 3.5.
 
 FIG_W <- 7.1    # in (180 mm)
@@ -3404,58 +3349,6 @@ net_theme <- theme(strip.text       = element_text(size = 8.5, margin = margin(3
                    legend.key.size  = unit(0.3, "cm"),
                    legend.spacing.y = unit(0.08, "cm"),
                    plot.margin      = margin(4, 6, 4, 6))
-
-# plot_lollipop() with size arguments. Same as the version in the DESeq2
-# helpers, plus point_size, segment_width and sep_width (defaults = old fixed
-# values, so earlier plots are unchanged). Replace the DESeq2-section version
-# with this one, or keep it here: defining it here overrides it from this point on.
-plot_lollipop <- function(df, fill_var, fill_scale, y_lab, fill_lab, x_lab = "",
-                          facet = NULL,
-                          labels = c("Positive", "Divergent", "Negative"),
-                          strips = is.null(facet), size_by_padj = FALSE,
-                          point_size = 4, segment_width = 1, sep_width = 0.5) {
-  df <- order_by_response(df, group = facet, labels = labels)
-  facet_vars <- if (is.null(facet)) character(0) else facet
-  
-  seps <- df %>%                                       # dashed separators between groups
-    distinct(across(all_of(c(facet_vars, "Taxon_y", "response")))) %>%
-    dplyr::count(across(all_of(c(facet_vars, "response"))), name = "n_rows") %>%
-    group_by(across(all_of(facet_vars))) %>%
-    arrange(dplyr::desc(response), .by_group = TRUE) %>%
-    mutate(yintercept = cumsum(n_rows) + 0.5) %>%
-    slice_head(n = -1) %>%
-    ungroup()
-  
-  points <- if (size_by_padj) {
-    geom_point(aes(fill = .data[[fill_var]], size = log10padj), shape = 21)
-  } else {
-    geom_point(aes(fill = .data[[fill_var]]), shape = 21, size = point_size)
-  }
-  
-  p <- ggplot(df, aes(x = log2FoldChange, y = Taxon_y)) +
-    geom_vline(xintercept = 0, colour = "grey40") +
-    geom_segment(aes(x = 0, xend = log2FoldChange, yend = Taxon_y),
-                 linewidth = segment_width, alpha = 0.8, colour = "black") +
-    points +
-    fill_scale +
-    guides(size = "none") +
-    scale_y_discrete(labels = function(x) sub("___.*$", "", x)) +
-    scale_x_continuous(expand = expansion(mult = c(0.1, 0.1))) +
-    labs(x = x_lab, y = y_lab, fill = fill_lab) +
-    da_theme
-  
-  if (!is.null(facet)) {
-    p <- p + facet_wrap(vars(.data[[facet]]), scales = "free")
-  } else if (strips) {
-    p <- p + facet_grid(rows = vars(response), scales = "free_y", space = "free_y") +
-      theme(strip.text.y = element_text(angle = 0))
-  }
-  if (!strips || !is.null(facet)) {
-    p <- p + geom_hline(data = seps, aes(yintercept = yintercept),
-                        linetype = 2, colour = "grey50", linewidth = sep_width)
-  }
-  p
-}
 
 ## Edge stability legend
 # Edge width = stability (share of StARS subsamples selecting the edge).
@@ -3510,13 +3403,13 @@ net_panel <- function(edges, facet, node_size) {
 ## Diazotroph core-type DESeq2 (A), core-type networks (B), and the positive and
 ## negative AMF-diazotroph shares of edges vs their permutation nulls (C).
 ## Needs NET_RUN_TESTS = TRUE.
-P_CAP <- 7.4  # -log10(padj) cap: p <= 1e-10 gets the largest point
+## -log10(padj) is capped at P_CAP (set with cap_padj() in the DESeq2 helpers).
 range(nif_top_core$log10padj)   # check the spread; lower P_CAP if most taxa sit far below it
 
 if (NET_RUN_TESTS) {
   
   ## A: core-type DESeq2 responders (point size scaled by -log10 padj)
-  fig3_A <- plot_lollipop(nif_top_core %>% mutate(log10padj = pmin(log10padj, P_CAP)),
+  fig3_A <- plot_lollipop(cap_padj(nif_top_core),
                           fill_var      = "Phylum",
                           fill_scale    = scale_fill_observable(),
                           y_lab         = "Diazotroph taxon",
@@ -3525,12 +3418,8 @@ if (NET_RUN_TESTS) {
                           labels        = core_da_labels,
                           size_by_padj  = TRUE,
                           segment_width = 0.6) +
-    scale_size_continuous(name   = "Adjusted p",
-                          range  = c(3, 5.5),
-                          limits = c(-log10(0.05), P_CAP),
-                          breaks = c(-log10(0.05), 3, 6, P_CAP),
-                          labels = c("0.05", "0.001", expression(10^-6), bquote("\u2264" ~ 10^-.(P_CAP)))) +
-    guides(fill = guide_legend(override.aes = list(size = 3.2), order = 1))+
+    padj_size_scale(range = c(3, 5.5)) +
+    guides(fill = guide_legend(override.aes = list(size = 3.2), order = 1)) +
     fig_theme +
     theme(strip.text.y       = element_text(angle = 0, size = 8.5),
           panel.grid.major.y = element_line(colour = "grey88"),
@@ -3581,10 +3470,7 @@ if (NET_RUN_TESTS) {
                     labels = c("A", "B", "C"), label_size = 12, label_fontface = "bold")
   fig3
   
-  ggsave("Figures/Figure_3.png", plot = fig3, dpi = 600,
-         width = FIG_W, height = 8.6, units = "in", bg = "white")
-  ggsave("Figures/Figure_3.pdf", plot = fig3, device = cairo_pdf,
-         width = FIG_W, height = 8.6, units = "in", bg = "white")
+  save_fig("Figures/Figure_3.tiff", fig3, width = FIG_W, height = 8.6)
 }
 
 
@@ -3592,22 +3478,24 @@ if (NET_RUN_TESTS) {
 ## N responders within each core type: diazotrophs (A) and AMF (B).
 
 fig4_panel <- function(res, fill_var, fill_scale, y_lab, fill_lab, size_legend = TRUE) {
-  plot_lollipop(cap_padj(top_responders(res)),
-                fill_var      = fill_var,
-                fill_scale    = fill_scale,
-                y_lab         = y_lab,
-                fill_lab      = fill_lab,
-                x_lab         = N_slope_lab,
-                facet         = "core_type",
-                size_by_padj  = TRUE,
-                segment_width = 0.5,
-                sep_width     = 0.4) +
+  p <- plot_lollipop(cap_padj(top_responders(res)),
+                     fill_var      = fill_var,
+                     fill_scale    = fill_scale,
+                     y_lab         = y_lab,
+                     fill_lab      = fill_lab,
+                     x_lab         = N_slope_lab,
+                     facet         = "core_type",
+                     size_by_padj  = TRUE,
+                     segment_width = 0.5,
+                     sep_width     = 0.4) +
     padj_size_scale(range = c(2.8, 5.5)) +   # smaller than Fig 3A: rows are denser
     guides(fill = guide_legend(override.aes = list(size = 3), order = 1)) +
     fig_theme +
     theme(axis.text.y        = element_text(size = 7.5, colour = "black"),
           panel.grid.major.y = element_line(colour = "grey90"),
           legend.position    = "right")
+  if (!size_legend) p <- p + guides(size = "none")
+  p
 }
 fig4_A <- fig4_panel(res_within_core, "Phylum", scale_fill_observable(),
                      "Diazotroph taxon", "Diazotroph phylum") +
@@ -3629,17 +3517,13 @@ fig4 <- plot_grid(fig4_row(fig4_aligned[[1]], fig4_A, "A"),
                   ncol = 1, rel_heights = c(1.45, 1))   # A has more taxa: adjust to row counts
 fig4
 
-ggsave("Figures/Figure_4.png", plot = fig4, dpi = 600,
-       width = 7.5, height = 7.6, units = "in", bg = "white")
-ggsave("Figures/Figure_4.pdf", plot = fig4, device = cairo_pdf,
-       width = 7.5, height = 7.6, units = "in", bg = "white")
+save_fig("Figures/Figure_4.tiff", fig4, width = 7.5, height = 7.6)
 
-## Figure 5: N effects on networks
-## A: N group x core type networks; B: taxa present at equal core counts;
-## C: AMF-diazotroph edges and connectance among taxa present across N.
-## Built at print size (FIG_W = 7.1 in). Needs fig_theme, net_panel(),
-## fig_edges() and check_stability() from the top of
-## manuscript_figures_readability.R. No set_layer_param() / restyle_trend().
+
+## ============================== Figure 5 =======================================
+## N effects on networks. A: N group x core type networks; B: taxa present at
+## equal core counts; C: AMF-diazotroph edges and connectance among taxa
+## present across N.
 
 ## Data: B
 if (NET_RUN_SUBSAMPLE) {
@@ -3742,32 +3626,33 @@ fig5 <- plot_grid(fig5_A_net, fig5_BC, fig5_core_leg,
                   labels = c("A", "", ""), label_size = 12, label_fontface = "bold")
 fig5
 
-ggsave("Figures/Figure_5.png", plot = fig5, dpi = 600,
-       width = FIG_W, height = 9, units = "in", bg = "white")
-ggsave("Figures/Figure_5.pdf", plot = fig5, device = cairo_pdf,
-       width = FIG_W, height = 9, units = "in", bg = "white")
+save_fig("Figures/Figure_5.tiff", fig5, width = FIG_W, height = 9)
 
-## Figure S5: networks from analysis A (core type) and C (N group, pooled)
+
+## ============================== Figures S6 and S7 =======================================
+## Figure S6: networks from analysis A (core type) and C (N group, pooled)
 # One shared legend listing every AMF and diazotroph group in either panel
-figS5_A <- plot_cross_network(edges_A, net_D, facet_wrap(~ core_type, nrow = 1), legend_all = TRUE)
-figS5_C <- plot_cross_network(edges_C, net_D, facet_wrap(~ N_group,   nrow = 1), legend_all = TRUE)
+figS6_A <- plot_cross_network(edges_A, net_D, facet_wrap(~ core_type, nrow = 1), legend_all = TRUE)
+figS6_C <- plot_cross_network(edges_C, net_D, facet_wrap(~ N_group,   nrow = 1), legend_all = TRUE)
 
-figS5 <- plot_grid(
-  plot_grid(figS5_A + theme(legend.position = "none"),
-            figS5_C + theme(legend.position = "none"),
+figS6 <- plot_grid(
+  plot_grid(figS6_A + theme(legend.position = "none"),
+            figS6_C + theme(legend.position = "none"),
             ncol = 1, labels = c("A", "B"), label_fontface = "bold", label_size = 16),
-  cowplot::get_legend(figS5_A),
+  cowplot::get_legend(figS6_A),
   ncol = 2, rel_widths = c(1, 0.22)
 )
-figS5
-ggsave("Figures/Figure_S5.png", plot = figS5, dpi = 600, width = 14, height = 16, bg = "white")
-
-## Figure S6: network-linked diazotroph genera vs FLNF (A: all cores, B: network cores)
-figS6 <- plot_grid(link_plot, link_within_plot, ncol = 1,
-                   labels = c("A", "B"), label_fontface = "bold", label_size = 16)
 figS6
-ggsave("Figures/Figure_S6.png", plot = figS6, dpi = 600, width = 16, height = 16)
+save_fig("Figures/Figure_S6.tiff", figS6, width = 14, height = 16)
 
+## Figure S7: network-linked diazotroph genera vs FLNF (A: all cores, B: network cores)
+figS7 <- plot_grid(link_plot, link_within_plot, ncol = 1,
+                   labels = c("A", "B"), label_fontface = "bold", label_size = 16)
+figS7
+save_fig("Figures/Figure_S7.tiff", figS7, width = 16, height = 16)
+
+
+## ============================== Tables =======================================
 ## Table 1 (main text, formatted) and Table S4 (all network permutation tests)
 # Table S4: every contrast for the metrics in table1_metrics, BH within each
 #           analysis block, with equal-core subsample intervals for N count contrasts.
@@ -3775,9 +3660,6 @@ ggsave("Figures/Figure_S6.png", plot = figS6, dpi = 600, width = 16, height = 16
 #           (Tables/Table_1.docx) and a plain CSV. Cells: observed difference
 #           (permutation p); bold = p < 0.05; dagger = BH p < 0.05 within the column.
 #           Shares in percentage points, connectance x 10^3.
-library(flextable)
-library(officer)
-
 table1_metrics <- c("n_present", "amf_present", "nif_present",          # turnover
                     "density_present",                                  # rewiring, all edges
                     "cross_edges", "cross_frac", "cross_density_present", # AMF-diazotroph, both signs
@@ -3997,3 +3879,4 @@ tableS3 <- bind_rows(`Diazotrophs (nifH)` = nif_vec$table,
   mutate(across(c(NMDS1, NMDS2, r2), ~ round(.x, 3)), p = signif(p, 3))
 tableS3
 write.csv(tableS3, "Tables/Table_S3_envfit_vectors.csv", row.names = FALSE)
+

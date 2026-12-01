@@ -1,0 +1,7 @@
+"test","term","df","F","p.value","difference","ratio","pct_diff","pct_lower","pct_upper"
+"RCBD ANOVA","N_treatment",5,39.8,3.89e-08,NA,NA,NA,NA,NA
+"RCBD ANOVA","treatment_block",3,18.2,2.97e-05,NA,NA,NA,NA,NA
+"RCBD ANOVA","Residuals",15,NA,NA,NA,NA,NA,NA,NA
+"Planned contrast","Unfertilized vs. fertilized (28-196)",15,116,1.81e-08,-2.3,0.618,-38.2,-45.1,-30.4
+"Planned contrast","Unfertilized vs. unlimed fertilized (28-56)",15,41.2,1.16e-05,-1.53,0.71,-29,-37.5,-19.2
+"Planned contrast","Unfertilized vs. limed fertilized (84-196)",15,157,2.39e-09,-2.81,0.563,-43.7,-50,-36.5
